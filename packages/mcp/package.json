@@ -1,0 +1,8 @@
+{
+  "name": "@phantasmsoc/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": { "@phantasmsoc/scanner-core": "workspace:*" }
+}
