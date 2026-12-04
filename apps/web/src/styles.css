@@ -93,6 +93,7 @@ input[type='file']::file-selector-button {
   background: #0b0a11; border: 1px solid var(--panel-edge); border-left: 3px solid var(--uv);
   border-radius: 4px; cursor: pointer;
 }
+.finding:focus-visible { outline-offset: -2px; } /* inside the item, so the list's overflow cannot clip it */
 .finding--none { border-left-color: var(--panel-edge); color: var(--muted); cursor: default; }
 .finding[aria-current='true'] { border-color: var(--uv); background: var(--uv-lens-bg); }
 .finding-meta { font: 0.75rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
@@ -263,13 +264,15 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 
 /* Phone width: one column, compact header so the picker and "Reveal all" sit above the fold. */
 @media (max-width: 599px) {
-  .site-header { padding: 0.75rem 0.75rem 0; }
-  .site-header h1 { font-size: 1.2rem; }
-  .tagline { font-size: 0.85rem; }
-  .lab { padding: 0.75rem; gap: 0.75rem; }
-  .col { gap: 0.75rem; }
-  .panel { padding: 0.75rem; }
-  .field { margin-bottom: 0.5rem; }
+  .site-header { padding: 0.5rem 0.75rem 0; }
+  .site-header h1 { font-size: 1.2rem; line-height: 1.2; }
+  .tagline { font-size: 0.8rem; line-height: 1.3; margin-top: 0.15rem; }
+  .lab { padding: 0.6rem 0.75rem; gap: 0.6rem; }
+  .col { gap: 0.6rem; }
+  .panel { padding: 0.6rem 0.75rem; }
+  .panel h2 { margin-bottom: 0.4rem; }
+  .field { margin-bottom: 0.3rem; gap: 0.25rem; }
+  .findings-summary { margin-bottom: 0.5rem; }
   #paste-input { min-height: 44px; height: 44px; }
   .document-view { max-height: 60vh; --pad-x: 0.6rem; }
   .doc-text { font-size: 0.85rem; }

@@ -13,7 +13,7 @@ export type FindingsList = {
 export function createFindingsList(
   button: HTMLButtonElement,
   list: HTMLUListElement,
-  handlers: { onLight(index: number): void; onToggle(open: boolean): void },
+  handlers: { onLight(index: number, source: 'focus' | 'click'): void; onToggle(open: boolean): void },
 ): FindingsList {
   const doc = list.ownerDocument;
   list.setAttribute('role', 'list');
@@ -30,12 +30,12 @@ export function createFindingsList(
     handlers.onToggle(open);
   });
 
-  const lightFrom = (event: Event): void => {
+  const lightFrom = (source: 'focus' | 'click') => (event: Event): void => {
     const item = event.target instanceof Element ? event.target.closest('li[data-finding-index]') : null;
-    if (item) handlers.onLight(Number(item.getAttribute('data-finding-index')));
+    if (item) handlers.onLight(Number(item.getAttribute('data-finding-index')), source);
   };
-  list.addEventListener('focusin', lightFrom);
-  list.addEventListener('click', lightFrom);
+  list.addEventListener('focusin', lightFrom('focus'));
+  list.addEventListener('click', lightFrom('click'));
 
   let items: HTMLLIElement[] = [];
 

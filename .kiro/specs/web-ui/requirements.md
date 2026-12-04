@@ -131,7 +131,7 @@ Decisions fixed during clarification:
 
 #### Acceptance Criteria
 
-1. THE Exorcism_Panel SHALL display a TypeScript Snippet and a Python Snippet, each with a copy control.
+1. THE Exorcism_Panel SHALL provide a TypeScript Snippet and a Python Snippet, each with a copy control, behind the "Fix it in your own pipeline" toggle, which starts closed and shows the Snippets when activated.
 2. WHEN the user activates the copy control of a Snippet, THE Web_UI SHALL write the Snippet text to the clipboard and display a confirmation.
 3. THE Snippets SHALL remove every code point in the ranges that the Scanner detects as hidden characters.
 4. THE Snippets SHALL iterate by code point.

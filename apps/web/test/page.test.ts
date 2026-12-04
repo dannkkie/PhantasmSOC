@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
 
@@ -83,7 +83,12 @@ describe('page', () => {
   it('paste scans the exact text and deselects the picker', () => {
     const paste = $<HTMLTextAreaElement>('#paste-input');
     paste.value = ' a\u200bb ';
+    vi.useFakeTimers();
     paste.dispatchEvent(new Event('input'));
+    // The announced status waits for a pause in typing.
+    expect($('#haunt-status').textContent).toBe('NO HAUNTINGS DETECTED · CLEAN');
+    vi.advanceTimersByTime(600);
+    vi.useRealTimers();
     expect($('#haunt-status').textContent).toBe('1 HAUNTING DETECTED · WARN');
     expect($<HTMLSelectElement>('#fixture-picker').selectedIndex).toBe(-1);
   });

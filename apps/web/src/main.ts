@@ -26,7 +26,7 @@ const vignette = el<HTMLDivElement>('vignette');
 const inputMessage = el<HTMLParagraphElement>('input-message');
 const findingsSummaryLine = el<HTMLParagraphElement>('findings-summary');
 
-function light(index: number, scroll: boolean): void {
+function light(index: number, scroll: false | 'view' | 'page'): void {
   state = setLitFinding(state, index);
   view.setLit(state.litFindingIndex, { scroll });
   list.setLit(state.litFindingIndex);
@@ -34,7 +34,8 @@ function light(index: number, scroll: boolean): void {
 
 const view = createDocumentView(el('document-view'), (index) => light(index, false));
 const list = createFindingsList(el<HTMLButtonElement>('reveal-all'), el<HTMLUListElement>('findings-list'), {
-  onLight: (index) => light(index, true),
+  // Focus scrolls only the Document_View; a tap may also scroll the page to the marker.
+  onLight: (index, source) => light(index, source === 'click' ? 'page' : 'view'),
   onToggle: (open) => {
     state = { ...state, revealAllOpen: open };
   },
@@ -52,10 +53,35 @@ function showInputMessage(message: string | null): void {
 }
 
 /** Every effect below is computed from `state.findings`. */
-function renderHaunting(): void {
+const STATUS_DEBOUNCE_MS = 500;
+let statusTimer = 0;
+let pendingStatus: (() => void) | null = null;
+
+/** Apply a waiting status update now. */
+function flushStatus(): void {
+  window.clearTimeout(statusTimer);
+  statusTimer = 0;
+  const apply = pendingStatus;
+  pendingStatus = null;
+  apply?.();
+}
+
+/** While pasting, wait for a pause in typing so screen readers announce the status once, not per keystroke. */
+function renderHaunting(debounce = false): void {
   const { text, level } = hauntingStatus(state.findings);
-  status.textContent = text;
-  status.dataset.level = level;
+  window.clearTimeout(statusTimer);
+  statusTimer = 0;
+  pendingStatus = null;
+  const apply = (): void => {
+    status.textContent = text;
+    status.dataset.level = level;
+  };
+  if (debounce) {
+    pendingStatus = apply;
+    statusTimer = window.setTimeout(flushStatus, STATUS_DEBOUNCE_MS);
+  } else {
+    apply();
+  }
   vignette.style.setProperty('--vignette', String(vignetteStrength(state.findings)));
   const summary = findingsSummary(state.findings);
   findingsSummaryLine.textContent = summary.text;
@@ -68,7 +94,7 @@ function loadDocument(text: string, fileName: string, inputMode: InputMode): voi
   list.render(state.documentText, state.findings);
   exorcism.clear();
   fileLabel.textContent = fileName;
-  renderHaunting();
+  renderHaunting(inputMode === 'paste');
   // Show the first critical Finding's reveal label without needing a hover.
   const firstCritical = state.findings.findIndex((f) => f.severity === 'critical');
   if (firstCritical >= 0) light(firstCritical, false);
@@ -88,6 +114,7 @@ createUploadInput(
 );
 
 el<HTMLButtonElement>('run-exorcism').addEventListener('click', () => {
+  flushStatus();
   const result = runExorcism(state.documentText);
   state = { ...state, exorcism: result };
   exorcism.show(result, state.documentText, state.fileName);

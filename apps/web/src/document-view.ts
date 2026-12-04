@@ -6,8 +6,8 @@ export const HIDDEN_TYPES: ReadonlySet<Finding['type']> = new Set(['tag', 'zero-
 
 export type DocumentView = {
   render(text: string, findings: readonly Finding[]): void;
-  /** Light one Finding (or none). `scroll` brings its Marker into view. */
-  setLit(index: number | null, options?: { scroll?: boolean }): void;
+  /** Light one Finding (or none). `scroll` brings its Marker into view: 'view' scrolls only the Document_View, 'page' also scrolls the page. */
+  setLit(index: number | null, options?: { scroll?: false | 'view' | 'page' }): void;
   /** Fade out the Markers of Findings the exorcism removed. The text and layout stay as loaded. */
   exorcise(indexes: readonly number[]): void;
 };
@@ -48,9 +48,30 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
   let frame = 0;
   let pending: PointerEvent | null = null;
 
+  /** Keep a reveal label inside the Document_View: shift it left when it would run past the right edge. */
+  function clampLabel(mark: HTMLElement): void {
+    const label = mark.querySelector<HTMLElement>('.reveal');
+    if (!label) return;
+    label.style.left = '0px';
+    const box = root.getBoundingClientRect();
+    const minLeft = box.left + root.clientLeft;
+    const maxRight = minLeft + root.clientWidth;
+    const r = label.getBoundingClientRect();
+    if (r.right > maxRight) {
+      const shift = Math.min(r.right - maxRight, Math.max(0, r.left - minLeft));
+      label.style.left = `${-shift}px`;
+    }
+  }
+
   function setRevealed(next: Set<number>): void {
     for (const i of revealed) if (!next.has(i)) markers[i]?.classList.remove('is-revealed');
-    for (const i of next) if (!revealed.has(i)) markers[i]?.classList.add('is-revealed');
+    for (const i of next) {
+      if (revealed.has(i)) continue;
+      const mark = markers[i];
+      if (!mark) continue;
+      clampLabel(mark);
+      mark.classList.add('is-revealed');
+    }
     revealed = next;
   }
 
@@ -163,6 +184,10 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
         uvLayer.hidden = true;
         body.after(uvLayer);
       }
+      // Reserve room for reveal labels above line 1 only when a Finding sits on line 1.
+      const firstBreak = cps.indexOf('\n');
+      const onFirstLine = findings.length > 0 && (firstBreak === -1 || (findings[0]?.start ?? 0) <= firstBreak);
+      root.style.setProperty('--pad-top', onFirstLine ? '3rem' : '1rem');
       empty.hidden = findings.length > 0;
       root.classList.toggle('has-findings', findings.length > 0);
       hideLens();
@@ -182,8 +207,21 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
       if (lit === null) return;
       const mark = markers[lit];
       mark?.classList.add('is-lit');
-      if (options.scroll && mark && typeof mark.scrollIntoView === 'function') {
-        mark.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion(doc) ? 'auto' : 'smooth' });
+      if (mark) clampLabel(mark);
+      const behavior = prefersReducedMotion(doc) ? 'auto' : 'smooth';
+      if (options.scroll === 'page' && mark && typeof mark.scrollIntoView === 'function') {
+        mark.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
+      } else if (options.scroll === 'view' && mark && typeof root.scrollBy === 'function') {
+        // Scroll only the Document_View, leaving room above the marker for its label.
+        const box = root.getBoundingClientRect();
+        const r = mark.getBoundingClientRect();
+        const topEdge = box.top + root.clientTop + 48;
+        const bottomEdge = box.top + root.clientTop + root.clientHeight;
+        const dy = r.top < topEdge ? r.top - topEdge : r.bottom > bottomEdge ? r.bottom - bottomEdge + 8 : 0;
+        const leftEdge = box.left + root.clientLeft;
+        const rightEdge = leftEdge + root.clientWidth;
+        const dx = r.left < leftEdge ? r.left - leftEdge : r.right > rightEdge ? r.right - rightEdge + 8 : 0;
+        if (dx !== 0 || dy !== 0) root.scrollBy({ top: dy, left: dx, behavior });
       }
     },
   };
