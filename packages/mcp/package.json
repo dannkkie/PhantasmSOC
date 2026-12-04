@@ -1,8 +1,16 @@
 {
-  "name": "@phantasmsoc/mcp",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "license": "MIT",
-  "dependencies": { "@phantasmsoc/scanner-core": "workspace:*" }
+    "name":  "@phantasmsoc/mcp",
+    "version":  "0.0.0",
+    "private":  true,
+    "type":  "module",
+    "license":  "MIT",
+    "dependencies":  {
+                         "@modelcontextprotocol/sdk":  "^1.32.2",
+                         "@phantasmsoc/scanner-core":  "workspace:*",
+                         "zod":  "^4.6.7",
+                         "@phantasmsoc/cli":  "workspace:*"
+                     },
+    "bin":  {
+                "phantasm-mcp":  "src/index.ts"
+            }
 }

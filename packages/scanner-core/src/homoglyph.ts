@@ -73,6 +73,9 @@ const LATIN = /^\p{Script=Latin}$/u;
  * Find Homoglyph_Words: maximal runs of Unicode letters containing at least one
  * Latin letter and at least one Lookalike_Table character. Offsets are indices
  * into `records` (code point offsets). Lone surrogates are never letters.
+ *
+ * Fast path: a word made only of ASCII letters cannot contain a lookalike, so
+ * it is skipped without any regex or string work.
  */
 export function findHomoglyphs(records: readonly CodePointRecord[]): Finding[] {
   const findings: Finding[] = [];
@@ -84,20 +87,25 @@ export function findHomoglyphs(records: readonly CodePointRecord[]): Finding[] {
       continue;
     }
     const start = i;
+    let nonAscii = false;
+    while (i < n && isLetter(records[i]!)) {
+      if (records[i]!.codePoint > 0x7f) nonAscii = true;
+      i++;
+    }
+    if (!nonAscii) continue;
     let hasLatin = false;
     let hasLookalike = false;
     let spelling = '';
-    while (i < n && isLetter(records[i]!)) {
-      const ch = String.fromCodePoint(records[i]!.codePoint);
+    for (let j = start; j < i; j++) {
+      const ch = String.fromCodePoint(records[j]!.codePoint);
       const mapped = LOOKALIKE_TABLE[ch];
       if (mapped !== undefined) {
         hasLookalike = true;
         spelling += mapped;
       } else {
-        if (LATIN.test(ch)) hasLatin = true;
+        if (isAsciiLetter(records[j]!.codePoint) || LATIN.test(ch)) hasLatin = true;
         spelling += ch;
       }
-      i++;
     }
     if (hasLatin && hasLookalike) {
       findings.push({ type: 'homoglyph', start, end: i, decoded: spelling, severity: 'warn' });
@@ -105,7 +113,11 @@ export function findHomoglyphs(records: readonly CodePointRecord[]): Finding[] {
   }
   return findings;
 }
-
+function isAsciiLetter(cp: number): boolean {
+  return (cp >= 0x41 && cp <= 0x5a) || (cp >= 0x61 && cp <= 0x7a);
+}
 function isLetter(record: CodePointRecord): boolean {
-  return !record.isLoneSurrogate && LETTER.test(String.fromCodePoint(record.codePoint));
+  const cp = record.codePoint;
+  if (cp < 0x80) return isAsciiLetter(cp);
+  return !record.isLoneSurrogate && LETTER.test(String.fromCodePoint(cp));
 }

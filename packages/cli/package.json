@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "bin": { "phantasmsoc": "src/index.ts" },
+  "main": "src/lib.ts",
+  "types": "src/lib.ts",
+  "bin": { "phantasm": "src/index.ts" },
   "dependencies": { "@phantasmsoc/scanner-core": "workspace:*" }
 }
