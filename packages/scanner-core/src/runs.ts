@@ -1,4 +1,5 @@
 import type { CodePointRecord } from './codepoints';
+import { emojiJoinerMask } from './emoji';
 import { classify, type Finding, type HiddenType } from './ranges';
 
 function severityFor(type: HiddenType, codePoints: number[], start: number): Finding['severity'] {
@@ -34,7 +35,8 @@ export function detectRuns(records: readonly CodePointRecord[]): Finding[] {
   const findings: Finding[] = [];
   const length = records.length;
   let i = 0;
-  const types = records.map((r) => classify(r.codePoint));
+  const emojiJoiners = emojiJoinerMask(records);
+  const types = records.map((r, idx) => (emojiJoiners[idx] ? undefined : classify(r.codePoint)));
   while (i < length) {
     const type = types[i];
     if (type === undefined) {

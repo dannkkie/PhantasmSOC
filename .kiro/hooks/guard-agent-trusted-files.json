@@ -8,7 +8,7 @@
         "type": "command",
         "command": "bunx phantasm scan .kiro --severity warn"
       },
-      "description": "When any file under .kiro/, any AGENTS.md, or any skill or power file\nis saved, run `bunx phantasm scan` on that file and report findings\nto the agent.",
+      "description": "When the agent saves a file under .kiro/, scan the whole .kiro/ folder with phantasm and report findings.",
       "matcher": "\\.kiro[\\\\/]",
       "timeout": 30,
       "enabled": true

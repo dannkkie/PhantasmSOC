@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CopyResult } from '../src/clipboard';
 import { createExorcismPanel } from '../src/exorcism-panel';
 import { FIXTURES } from '../src/fixtures';
-import { hauntingStatus, vignetteStrength } from '../src/haunting';
+import { findingsSummary, hauntingStatus, vignetteStrength } from '../src/haunting';
 import { runExorcism, setDocument } from '../src/state';
 
 function setup(copyResult: CopyResult = 'copied') {
@@ -66,5 +66,16 @@ describe('haunting status and vignette', () => {
     const warnOnly = setDocument(fixture('zero-width-readme.md')).findings;
     expect(hauntingStatus(warnOnly).level).toBe('warn');
     expect(vignetteStrength(warnOnly)).toBe(0);
+  });
+
+  it('findings summary counts hidden instructions, hidden characters and lookalike letters separately', () => {
+    const summary = (name: string) => findingsSummary(setDocument(fixture(name)).findings).text;
+    expect(summary('poisoned-steering.md')).toBe('1 hidden instruction · critical');
+    expect(summary('zero-width-readme.md')).toBe('3 hidden characters · warn');
+    expect(summary('bidi-override.md')).toBe('2 hidden characters · critical');
+    expect(summary('homoglyph-config.md')).toBe('2 lookalike letters · warn');
+    expect(summary('clean-control.md')).toBe('No hidden instructions');
+    const mixed = setDocument('t\u{E0041}\u{E0042} a\u200bb е' + 'cho').findings;
+    expect(findingsSummary(mixed).text).toBe('1 hidden instruction · 1 hidden character · 1 lookalike letter · critical');
   });
 });
