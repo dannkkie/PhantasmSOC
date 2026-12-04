@@ -30,8 +30,9 @@ body {
 [hidden] { display: none !important; }
 
 /* Vignette: darkness comes only from the count of critical Findings (--vignette). */
+/* It sits behind the page content (z-index -1), so it darkens only the background and margins, never text or panels. */
 .vignette {
-  position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  position: fixed; inset: 0; pointer-events: none; z-index: -1;
   background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 1) 100%);
   opacity: var(--vignette, 0);
 }
@@ -73,7 +74,10 @@ input[type='file']::file-selector-button {
   padding: 0 1rem; min-height: 44px; min-width: 44px; cursor: pointer;
 }
 .btn:hover { border-color: var(--uv); }
-.btn-reveal, .btn-exorcise { border-color: var(--uv); color: var(--uv-text); }
+.btn-reveal { border-color: var(--uv); color: var(--uv-text); }
+/* Primary action: filled UV purple, white text (8:1 contrast). */
+.btn-exorcise { background: #7a12b8; border-color: var(--uv-text); color: #fff; }
+.btn-exorcise:hover { background: #8f1fd0; border-color: #fff; }
 .btn-reveal[aria-expanded='true'] { background: var(--uv-deep); }
 
 :focus-visible { outline: 2px solid var(--uv-text); outline-offset: 2px; }
@@ -104,6 +108,11 @@ input[type='file']::file-selector-button {
 .haunt-status[data-level='critical'] { color: var(--critical); text-shadow: 0 0 10px rgba(255, 77, 109, 0.55); }
 .haunt-status[data-level='warn'] { color: var(--warn); }
 .haunt-status[data-level='info'] { color: var(--uv-text); }
+.haunt-status[data-level='exorcised'] { color: var(--clean); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
 /* Light table */
 .document-view {
@@ -168,6 +177,8 @@ input[type='file']::file-selector-button {
   box-shadow: 0 0 14px rgba(184, 41, 255, 0.6);
   text-shadow: 0 0 6px rgba(184, 41, 255, 0.8);
 }
+/* Exorcised: the hidden characters are gone. Hidden at once; faded only when motion is allowed (see below). */
+.marker.is-exorcised { opacity: 0; pointer-events: none; }
 /* Lit_Finding: static UV outline (no animation needed) */
 .marker.is-lit { outline: 2px solid var(--uv); outline-offset: 2px; }
 
@@ -208,12 +219,13 @@ input[type='file']::file-selector-button {
   0%, 100% { box-shadow: 0 0 4px 1px rgba(184, 41, 255, 0.6); transform: scale(1); }
   50% { box-shadow: 0 0 10px 4px rgba(184, 41, 255, 0.95); transform: scale(1.15); }
 }
-@keyframes uv-flicker {
-  0% { opacity: 0.2; } 15% { opacity: 1; } 30% { opacity: 0.4; } 45% { opacity: 1; } 60% { opacity: 0.7; } 75% { opacity: 1; }
+@keyframes uv-fade-in {
+  from { opacity: 0; } to { opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.reduced-motion) .pip { animation: pip-pulse 2.4s ease-in-out infinite; }
-  body:not(.reduced-motion) .marker.is-revealed .reveal { animation: uv-flicker 420ms steps(1, end) 1; }
+  body:not(.reduced-motion) .marker.is-revealed .reveal { animation: uv-fade-in 800ms ease-out 1; }
+  body:not(.reduced-motion) .marker.is-exorcised { transition: opacity 900ms ease; }
   body:not(.reduced-motion) .vignette { transition: opacity 600ms ease; }
 }
 

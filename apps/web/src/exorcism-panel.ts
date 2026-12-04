@@ -79,6 +79,7 @@ export function createExorcismPanel(
   output: HTMLElement,
   remedies: HTMLElement,
   copy: Copier = copyText,
+  statusLine?: HTMLElement,
 ): ExorcismPanel {
   const doc = output.ownerDocument;
 
@@ -163,10 +164,21 @@ export function createExorcismPanel(
 
       output.replaceChildren(...parts);
       output.hidden = false;
+
+      // Short announcement for screen readers, instead of a live region over the whole output.
+      if (statusLine) {
+        const removedText =
+          diff.length === 0 ? 'Nothing was removed.' : `Removed ${diff.length} hidden character${diff.length === 1 ? '' : 's'}.`;
+        const rescanText =
+          remaining.length === 0 ? 'Re-scan clean.' : `Re-scan not clean. ${remaining.length} finding${remaining.length === 1 ? '' : 's'} remain.`;
+        statusLine.textContent = '';
+        statusLine.textContent = `${removedText} ${rescanText}`;
+      }
     },
     clear() {
       output.replaceChildren();
       output.hidden = true;
+      if (statusLine) statusLine.textContent = '';
     },
   };
 }

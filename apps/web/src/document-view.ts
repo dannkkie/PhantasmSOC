@@ -8,6 +8,8 @@ export type DocumentView = {
   render(text: string, findings: readonly Finding[]): void;
   /** Light one Finding (or none). `scroll` brings its Marker into view. */
   setLit(index: number | null, options?: { scroll?: boolean }): void;
+  /** Fade out the Markers of Findings the exorcism removed. The text and layout stay as loaded. */
+  exorcise(indexes: readonly number[]): void;
 };
 
 function prefersReducedMotion(doc: Document): boolean {
@@ -41,6 +43,7 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
 
   let markers: HTMLElement[] = [];
   let revealed = new Set<number>();
+  let exorcised = new Set<number>();
   let lit: number | null = null;
   let frame = 0;
   let pending: PointerEvent | null = null;
@@ -60,7 +63,9 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
   function updateLens(event: PointerEvent): void {
     if (markers.length === 0 || !uvLayer) return;
     // Anchor = the Finding's start position on screen (left edge, mid-line).
-    const anchors = markers.map((m) => {
+    const anchors = markers.map((m, i) => {
+      // An exorcised Finding is gone: park its anchor out of reach of the Lens.
+      if (exorcised.has(i)) return { x: -1e9, y: -1e9 };
       const r = m.getBoundingClientRect();
       return { x: r.left, y: r.top + r.height / 2 };
     });
@@ -136,6 +141,7 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
       const frag = doc.createDocumentFragment();
       markers = [];
       revealed = new Set();
+      exorcised = new Set();
       lit = null;
       let cursor = 0;
       findings.forEach((finding, index) => {
@@ -160,6 +166,15 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
       empty.hidden = findings.length > 0;
       root.classList.toggle('has-findings', findings.length > 0);
       hideLens();
+    },
+    exorcise(indexes) {
+      for (const i of indexes) {
+        if (!markers[i]) continue;
+        exorcised.add(i);
+        markers[i].classList.add('is-exorcised');
+        uvLayer?.querySelector(`[data-finding-index="${i}"]`)?.classList.add('is-exorcised');
+      }
+      setRevealed(new Set([...revealed].filter((i) => !exorcised.has(i))));
     },
     setLit(index, options = {}) {
       if (lit !== null) markers[lit]?.classList.remove('is-lit');

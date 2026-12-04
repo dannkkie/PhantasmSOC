@@ -1,5 +1,5 @@
 import './styles.css';
-import { createDocumentView } from './document-view';
+import { createDocumentView, HIDDEN_TYPES } from './document-view';
 import { createExorcismPanel } from './exorcism-panel';
 import { createFindingsList } from './findings-list';
 import { FIXTURES } from './fixtures';
@@ -39,7 +39,7 @@ const list = createFindingsList(el<HTMLButtonElement>('reveal-all'), el<HTMLULis
     state = { ...state, revealAllOpen: open };
   },
 });
-const exorcism = createExorcismPanel(el('exorcism-output'), el('remedies'));
+const exorcism = createExorcismPanel(el('exorcism-output'), el('remedies'), undefined, el('exorcism-status'));
 wireToggle(el<HTMLButtonElement>('remedies-toggle'), el('remedies'), {
   show: 'Fix it in your own pipeline',
   hide: 'Hide pipeline fixes',
@@ -69,6 +69,9 @@ function loadDocument(text: string, fileName: string, inputMode: InputMode): voi
   exorcism.clear();
   fileLabel.textContent = fileName;
   renderHaunting();
+  // Show the first critical Finding's reveal label without needing a hover.
+  const firstCritical = state.findings.findIndex((f) => f.severity === 'critical');
+  if (firstCritical >= 0) light(firstCritical, false);
   showInputMessage(null);
   if (inputMode !== 'fixture') picker.clear();
   if (inputMode !== 'paste') paste.clear();
@@ -88,6 +91,23 @@ el<HTMLButtonElement>('run-exorcism').addEventListener('click', () => {
   const result = runExorcism(state.documentText);
   state = { ...state, exorcism: result };
   exorcism.show(result, state.documentText, state.fileName);
+
+  // Fade the markers of the hidden characters that were removed. The loaded file and picker stay as they are.
+  const removedIndexes: number[] = [];
+  state.findings.forEach((finding, index) => {
+    if (!HIDDEN_TYPES.has(finding.type)) return;
+    if (result.removed.some((r) => r.type === finding.type && r.start === finding.start && r.end === finding.end)) {
+      removedIndexes.push(index);
+    }
+  });
+  view.exorcise(removedIndexes);
+  const hiddenLeft = result.rescanFindings.filter((f) => HIDDEN_TYPES.has(f.type)).length;
+  if (removedIndexes.length > 0 && hiddenLeft === 0) {
+    status.textContent = 'EXORCISED · 0 hidden characters remain';
+    status.dataset.level = 'exorcised';
+    // The vignette follows the critical Findings that remain after the re-scan (none, so it fades out).
+    vignette.style.setProperty('--vignette', String(vignetteStrength(result.rescanFindings)));
+  }
 });
 
 picker.select('poisoned-steering.md');

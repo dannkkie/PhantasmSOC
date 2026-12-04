@@ -1,0 +1,3 @@
+# Fixtures are byte-exact: scanner offsets in *.expected.json depend on the line endings.
+fixtures/** -text
+*.expected.json -text
