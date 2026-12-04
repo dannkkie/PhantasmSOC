@@ -19,6 +19,7 @@ describe('fixtures', () => {
         'poisoned-mcp-tool',
         'poisoned-skill',
         'poisoned-steering',
+        'poisoned-tool-call',
         'zero-width-readme',
       ].sort(),
     );
