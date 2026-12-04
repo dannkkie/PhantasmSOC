@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard agent-trusted files",
+      "trigger": "PostFileSave",
+      "action": {
+        "type": "command",
+        "command": "bunx phantasm scan .kiro --severity warn"
+      },
+      "description": "When any file under .kiro/, any AGENTS.md, or any skill or power file\nis saved, run `bunx phantasm scan` on that file and report findings\nto the agent.",
+      "matcher": "\\.kiro[\\\\/]",
+      "timeout": 30,
+      "enabled": true
+    }
+  ]
+}

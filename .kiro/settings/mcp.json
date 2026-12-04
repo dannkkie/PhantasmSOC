@@ -2,9 +2,16 @@
   "mcpServers": {
     "phantasm": {
       "command": "bun",
-      "args": ["run", "packages/mcp/src/index.ts"],
+      "args": [
+        "run",
+        "packages/mcp/src/index.ts"
+      ],
       "disabled": false,
-      "autoApprove": ["scan_text", "scan_path", "sanitize_text"]
+      "autoApprove": [
+        "scan_text",
+        "scan_path",
+        "sanitize_text"
+      ]
     }
   }
 }
