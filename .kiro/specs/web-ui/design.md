@@ -1,4 +1,4 @@
-# Design Document
+﻿# Design Document
 
 ## Overview
 
@@ -32,7 +32,7 @@ apps/web/src/
   styles.css               dark theme, UV_Glow #B829FF, layout, focus indicators
 ```
 
-Each `*.ts` module other than `main.ts` exposes pure functions wherever the requirement is about *what* to compute (geometry, reveal text, diff entries, snippet bodies) so those functions are directly property-testable without a DOM. DOM wiring (`main.ts`, `document-view.ts`, `findings-list.ts`, `exorcism-panel.ts`, `inputs.ts`) calls these pure functions and is covered by targeted example tests (jsdom via vitest).
+Each `*.ts` module other than `main.ts` exposes pure functions wherever the requirement is about *what* to compute (geometry, reveal text, diff entries, snippet bodies) so those functions are directly testable without a DOM. DOM wiring (`main.ts`, `document-view.ts`, `findings-list.ts`, `exorcism-panel.ts`, `inputs.ts`) calls these pure functions and is covered by targeted example tests that opt in to jsdom per file.
 
 ### Data flow
 
@@ -179,7 +179,7 @@ export function reconstruct(clean: string, diff: DiffEntry[]): string;
 - Zero-Findings Document: Exorcism_Panel still runs (`removed = []`, `clean === documentText`), shows "nothing was removed" and a zero-Finding Rescan_Result (Requirement 5.10), covered as the empty-input case of the same properties/tests as the general run.
 - Document change (any `setDocument` call) sets `exorcism: null` in the same state update (Requirement 5.11).
 - Copy controls (Sanitized_File, each Snippet, Guardrails_Config) all go through one shared `copyText(text, onResult)` in `clipboard.ts` (prework's merged copy-handler property), which calls `navigator.clipboard.writeText` and reports success/failure; failure keeps the source text visible and shows a "copy failed" message (Requirements 5.7, 5.8, 6.2, 6.7).
-- Download control (`download.ts`) builds a `Blob` from `clean` and triggers an anchor `download` attribute set to the original file name including its original extension, tracked in state when the Document was loaded via Fixture/Upload (pasted text without a known name downloads as `document.txt`).
+- Download control (`download.ts`, pure `downloadPayload` plus `downloadText`) builds a `Blob` from `clean` and triggers an anchor `download` attribute set to the original file name including its original extension, tracked in state when the Document was loaded via Fixture/Upload (pasted text without a known name downloads as `document.txt`).
 
 ### Snippets (`snippets.ts`)
 
@@ -190,7 +190,7 @@ export const TS_SNIPPET: string; // `for (const ch of text) { const cp = ch.code
 export const PYTHON_SNIPPET: string; // `for ch in text: cp = ord(ch); ...`
 ```
 
-The TS snippet is executed directly in tests (via `new Function(...)` or a dynamic `Function` wrapper returning a `sanitizeSnippet(text: string): string`) and compared against `sanitize(text).clean` restricted to non-homoglyph removals, satisfying Requirements 6.3 and 6.4. The Python snippet is reviewed for the same logic but, having no JS runtime, is covered by an example test asserting its source text matches the documented range table rather than execution.
+The TS snippet is executed in a unit test (via `new Function(...)` returning a `sanitizeSnippet(text: string): string`) on fixed samples and compared against `sanitize(text).clean` restricted to non-homoglyph removals, satisfying Requirements 6.3 and 6.4. The Python snippet has no JS runtime, so an example test asserts that its source lists the same character ranges as the scanner's range table in `packages/scanner-core/src/ranges.ts`.
 
 ### Guardrails config (`guardrails.ts`)
 
@@ -244,142 +244,55 @@ No exception thrown by `scan`/`sanitize` is expected (both are documented as tot
 
 ## Testing Strategy
 
-Unit/example tests (vitest + jsdom) cover: static content and structure (Fixture_Picker fixture count, snippet/guardrails text presence and labelling, aria attributes, focus indicators, phone-width layout and touch-target sizing, theme colors, no-UI-framework dependency check against `package.json`), and binary state transitions (pointer leave, reduced-motion toggle, activation methods, zero-call network spy across the three input flows).
+**Test environment.** The root `vitest.config.ts` is not changed and stays on the default node environment, so `scanner-core` tests are unaffected. Its `include` already matches `apps/*/test/**/*.test.ts`. Web tests that need a DOM start with the docblock `// @vitest-environment jsdom`. Tests of pure modules (Properties 1, 3, and 4, snippet and diff tests) run in node and need no docblock. `jsdom` is a dev dependency of `apps/web` only.
 
-Property tests (vitest + fast-check, ≥100 runs each) cover the universal behaviors identified in the prework and reflection below, listed in the Correctness Properties section.
+**Fixture test.** `apps/web/src/fixtures.ts` imports Fixtures with Vite `?raw`, which vitest resolves natively. The fixture test imports `FIXTURES` from that module, so it checks the same bytes the app bundles. It reads each `fixtures/<name>.expected.json` with `node:fs` and compares it to `scan(content)` (Property 4).
+
+**Download helper.** `download.ts` exports a pure `downloadPayload(text, fileName)` returning `{ text, fileName }`, which `downloadText` turns into a `Blob` and anchor click. Property 3 tests `downloadPayload` fed by `runExorcism`, so it needs no DOM.
+
+**Property tests** (vitest + fast-check, at least 100 runs each) cover the four properties in Correctness Properties.
+
+**Unit/example tests** are kept lean:
+- Static content and structure: Fixture_Picker fixture count and required kinds, `aria-expanded` toggling, Findings_List role and name, no-UI-framework dependency check against `package.json`.
+- State and DOM transitions: pointer leave removes the Lens, touch attaches no drag Lens, reduced-motion media change toggles `body.reduced-motion`.
+- Inputs: unsupported extension, failed read, no trim or normalize, zero network calls.
+- Exorcism: TypeScript snippet equals `sanitize(...).clean` on fixed samples (including an astral code point and a lone surrogate), Python snippet source lists the same character ranges as `packages/scanner-core/src/ranges.ts`, diff reconstruction, copy success and failure, "nothing was removed" and confirmation messages.
+
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-### Property 1: Setting the Document scans it with the Scanner
+The Web_UI keeps four properties. Everything else is covered by a small number of unit and example tests (see Testing Strategy).
 
-For any string used as the Document (via Fixture selection, Paste_Input, or a successfully-read Upload_Input file), the resulting Findings SHALL equal `scan` applied to that exact string, and the Document text stored SHALL equal that exact string.
+### Property 1: Lens reveal matches findings
 
-**Validates: Requirements 1.3, 1.4, 1.5**
+For any Document text, its `scan` Findings, any pointer position, and deterministic glyph metrics, the set of Findings revealed by the Lens SHALL be exactly the Findings whose start position is within the Lens_Radius (140 px) of the pointer, and the text revealed for each SHALL be its `decoded` text when present, otherwise its type and the hexadecimal code point of every code point in `[start, end)`. A Document with zero Findings reveals nothing.
 
-### Property 2: Document is passed to the Scanner unmodified
+**Validates: Requirements 2.2, 2.4, 2.9, 2.10**
 
-For any string, including strings with leading/trailing whitespace and strings containing combining-mark sequences, the value passed to `scan` when the Document is set SHALL be character-for-character identical to the input string (no trimming, no Unicode normalization).
+### Property 2: Findings list matches scan() output
 
-**Validates: Requirements 1.9**
-
-### Property 3: Unsupported upload extension leaves the Document unchanged
-
-For any file name whose extension is not `.md`, `.txt`, `.json`, or `.html`, and for any prior Document state, selecting that file in the Upload_Input SHALL leave the Document and Findings unchanged and SHALL display a message listing the Supported_Extensions.
-
-**Validates: Requirements 1.6**
-
-### Property 4: A failed file read leaves the Document unchanged
-
-For any file name and any prior Document state, if the browser's file read fails, the Document and Findings SHALL remain unchanged and a message naming that file SHALL be displayed.
-
-**Validates: Requirements 1.7**
-
-### Property 5: Lens containment matches pixel distance to the pointer
-
-For any set of code-point pixel positions and any pointer position, a Finding SHALL be included in the revealed set if and only if the pixel distance from the pointer to that Finding's start position is less than or equal to the Lens_Radius (140 px).
-
-**Validates: Requirements 2.2**
-
-### Property 6: Lens glow is centred on the pointer
-
-For any pointer position, the computed Lens style SHALL place the centre of the UV_Glow region at that exact pointer position.
-
-**Validates: Requirements 2.3**
-
-### Property 7: Findings without decoded text reveal type and code points
-
-For any Finding whose `decoded` field is absent, and any Document text containing that Finding's span, the revealed text SHALL contain the Finding's `type` and the hexadecimal Unicode code point of every code point in `[start, end)` of that Document.
-
-**Validates: Requirements 2.4**
-
-### Property 8: Activating a Finding's representation lights that Finding
-
-For any list of Findings and any index into that list, activating the Marker at that index, the Findings_List entry at that index (by tap or by keyboard focus), SHALL set the Lit_Finding to the Finding at that index, and no other Finding.
-
-**Validates: Requirements 2.6, 2.7, 3.6**
-
-### Property 9: Every rendered effect corresponds to a real Finding
-
-For any Document and its Findings, every DOM element carrying a glow, flicker, or reveal effect class, rendered after scanning that Document, SHALL correspond to one Finding in that Document's Findings array.
-
-**Validates: Requirements 2.10**
-
-### Property 10: Findings_List renders every Finding, in order, with its fields
-
-For any array of Findings (including an empty array and arrays with duplicate `start` values), the rendered Findings_List SHALL contain exactly one entry per Finding, in non-decreasing order of `start`, and each entry's text SHALL include that Finding's type, start offset, end offset, severity, and revealed text (decoded or fallback); when the array is empty, the list SHALL contain exactly one "no findings" entry.
+For any Document text, the rendered Findings_List SHALL contain exactly one entry per Finding returned by `scan(text)`, in the same order, and each entry SHALL include that Finding's type, start offset, end offset, severity, and revealed text. When `scan(text)` returns no Findings, the list SHALL contain exactly one "no findings" entry.
 
 **Validates: Requirements 3.4, 3.5, 3.8**
 
-### Property 11: Reduced motion removes animation but keeps reveal state
+### Property 3: Sanitized download has zero hidden-character findings
 
-For any set of Findings and any Lit_Finding among them, when Reduced_Motion is active, no rendered element SHALL carry a flicker, pulse, or glow animation class, and the Lit_Finding's revealed text SHALL still be rendered with a static (non-animated) UV_Glow outline class.
+For any Document text and any original file name, the text of the file produced by the download control SHALL equal `sanitize(text).clean`, SHALL keep the original file name and extension, and `scan` on that text SHALL return zero Findings of type `tag`, `zero-width`, `bidi`, `variation`, or `surrogate`.
 
-**Validates: Requirements 4.1, 4.2**
+**Validates: Requirements 5.2, 5.4, 5.5, 5.9**
 
-### Property 12: Sanitizing and rescanning use the Scanner's own functions
+### Property 4: Bundled fixtures keep their payloads
 
-For any Document text, the Sanitized_File SHALL equal `sanitize(text).clean`, the Diff_View's entries SHALL be derived from exactly `sanitize(text).removed`, and the Rescan_Result SHALL equal `scan(sanitize(text).clean)`.
+For every Fixture bundled in the Web_UI (imported through the same `?raw` path the app uses, via `FIXTURES` in `fixtures.ts`), `scan` on the Fixture content SHALL return exactly the Findings listed in the matching `fixtures/<name>.expected.json`. Every `.expected.json` file in `fixtures/` SHALL have a matching entry in `FIXTURES`, so a bundled Fixture cannot lose its payload and no Fixture is silently dropped.
 
-**Validates: Requirements 5.2, 5.3, 5.4**
+**Validates: Requirements 1.1, 1.2, 1.3, 1.9**
 
-### Property 13: The diff reconstructs the original Document
+## Test Selection Notes
 
-For any Document text, reinserting every removed code point from the Diff_View at its recorded offset into the Sanitized_File SHALL reproduce the original Document text exactly.
+Four properties are enough because the other behaviors are either direct pass-throughs to `scanner-core` (whose own tests cover them) or binary structural checks:
 
-**Validates: Requirements 5.3**
-
-### Property 14: Re-scanning sanitized text finds zero hidden-character Findings
-
-For any Document text, running `scan` on `sanitize(text).clean` SHALL return zero Findings of type `tag`, `zero-width`, `bidi`, `variation`, or `surrogate`.
-
-**Validates: Requirements 5.4, 5.5**
-
-### Property 15: Remaining homoglyph findings after exorcism are shown as not clean
-
-For any Document text whose Rescan_Result is non-empty, every remaining Finding SHALL be of type `homoglyph`, the Exorcism_Panel SHALL display each with its type and offsets, and SHALL label the result as not clean.
-
-**Validates: Requirements 5.6**
-
-### Property 16: Copying any displayed text writes exactly that text to the clipboard
-
-For any text string presented behind a copy control (the Sanitized_File, the TypeScript Snippet, the Python Snippet, or the Guardrails_Config), activating that control SHALL call the clipboard write with exactly that string and, when the write succeeds, SHALL display a confirmation; when the write fails, SHALL display a failure message and SHALL keep that text visible.
-
-**Validates: Requirements 5.7, 5.8, 6.2, 6.7**
-
-### Property 17: Download preserves the original file name and extension
-
-For any original file name with a Supported_Extension and any Sanitized_File content, triggering the download control SHALL save a file whose name and extension are identical to the original file's name and extension.
-
-**Validates: Requirements 5.9**
-
-### Property 18: Changing the Document clears prior exorcism output
-
-For any Document text on which exorcism has been run, setting a new Document (of any text, including the same text again) SHALL clear the Sanitized_File, Diff_View, and Rescan_Result until exorcism is run again.
-
-**Validates: Requirements 5.11**
-
-### Property 19: The TypeScript snippet removes exactly the hidden-character code points
-
-For any text, including text containing astral code points (surrogate pairs) and lone surrogates, executing the TypeScript Snippet on that text SHALL produce the same result as `sanitize(text).clean` restricted to removing only the non-homoglyph Findings, and SHALL do so by iterating code points rather than UTF-16 code units.
-
-**Validates: Requirements 6.3, 6.4**
-
-### Property 20: Exorcism on a Finding-free Document removes nothing
-
-For any Document text for which `scan` returns no Findings, running exorcism SHALL leave the Sanitized_File identical to the Document text, the Diff_View empty, and the Rescan_Result empty, and the Exorcism_Panel SHALL state that nothing was removed.
-
-**Validates: Requirements 5.10**
-
-### Reflection Notes
-
-The prework's per-criterion property candidates were consolidated as follows before finalizing the list above:
-
-- Requirements 2.6, 2.7, and 3.6 all state "activating representation of Finding i lights Finding i in the other view," regardless of whether the representation is a Marker tap, a Findings_List tap, or keyboard focus. These were merged into **Property 8**, parameterized over the activation source, rather than kept as three near-identical properties.
-- Requirements 5.2, 5.3, and 5.4 are each a direct pass-through to a `scanner-core` function (`sanitize`, `removed`, `scan`); rather than three separate "calls X and displays Y" properties, they were merged into **Property 12**, since testing them independently would duplicate the same input generation and differ only in which output field is checked.
-- Requirement 5.5 ("zero Findings remain") is a direct corollary of `sanitize`'s contract (it removes every Finding `scan` would otherwise report, except homoglyphs) combined with Property 12; it was kept as **Property 14** rather than folded entirely into Property 12, because it asserts a stronger universal guarantee (always zero *hidden-character* Findings) that is valuable to check directly against the scanner's actual behavior, not just against the UI's pass-through wiring.
-- Requirements 5.7, 5.8, 6.2, and 6.7 are the same copy-and-report-result behavior applied to four different pieces of text (Sanitized_File, two Snippets, Guardrails_Config). These were merged into one generalized **Property 16**, parameterized over which text is being copied, instead of four near-duplicate properties.
-- Requirement 6.4 ("iterate by code point") is not independently observable from the outside; it is only evidenced by Requirement 6.3's output being correct even for astral and lone-surrogate code points. It was folded into **Property 19** by ensuring its generator includes such code points, rather than written as a separate property.
-- Requirement 5.10 (zero-Finding Document) is the empty-input edge case of Requirements 5.2–5.5's general behavior; it was kept as its own explicit **Property 20** (rather than silently relying on generators to reach it) because the required UI message ("nothing was removed") is a distinct, user-visible behavior not otherwise asserted by Property 12 or 14.
-- Requirements 1.1, 1.2, 1.8, 2.1, 2.5, 2.8, 2.9, 3.1–3.3, 3.7, 3.9, 4.3, 5.1, 6.1, 6.5, 6.6, 7.1–7.4, and 8.1–8.3 remain as example-based or integration tests (see "Testing Strategy" above): each is either a static structural/content check, a binary state transition not meaningfully randomizable, a build-time wiring concern, or (for 1.8) a zero-network invariant whose truth does not vary with input content.
+- Setting the Document, unmodified pass-through to `scan`, and clearing exorcism output on Document change are covered by Property 2 (list equals `scan`) and Property 4 (fixture content equals `scan`), plus a short state unit test for `withDocument`.
+- Diff reconstruction, the TypeScript snippet equivalence, and copy/download behavior are covered by unit tests with fixed samples (one sample with an astral code point and one with a lone surrogate for the snippet) and by Property 3 for the download content.
+- Requirements 2.5, 2.6, 2.7, 2.8, 3.1 to 3.3, 3.6, 3.7, 3.9, 4.1 to 4.3, 5.1, 5.6 to 5.8, 5.10, 5.11, 6.1, 6.2, 6.5 to 6.7, 7.1 to 7.4, and 8.1 to 8.3 are static content, structure, or state transitions and are covered by example tests or by review of the look at the STOP checkpoint.

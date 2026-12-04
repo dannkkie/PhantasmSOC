@@ -3,10 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PhantasmSOC</title>
+    <meta name="color-scheme" content="dark" />
+    <title>PhantasmSOC: UV forensic lab</title>
   </head>
   <body>
-    <div id="app"></div>
+    <header class="site-header">
+      <h1>Phantasm<span class="brand-soc">SOC</span></h1>
+      <p class="tagline">Sweep the UV lens over a file to see the instructions your agent reads and you can't.</p>
+    </header>
+    <main class="lab">
+      <section class="panel inputs" aria-labelledby="inputs-heading">
+        <h2 id="inputs-heading">Specimen</h2>
+        <label class="field" for="fixture-picker">
+          <span>Bundled fixture</span>
+          <select id="fixture-picker"></select>
+        </label>
+      </section>
+      <section class="panel evidence" aria-labelledby="doc-heading">
+        <div class="panel-head">
+          <h2 id="doc-heading">Light table</h2>
+          <p id="doc-status" class="doc-status" role="status"></p>
+        </div>
+        <div id="document-view" class="document-view"></div>
+        <p class="hint">Mouse or pen: move over the file. Touch: tap a marker.</p>
+      </section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

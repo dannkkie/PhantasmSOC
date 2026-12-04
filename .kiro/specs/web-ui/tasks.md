@@ -2,218 +2,174 @@
 
 ## Overview
 
-Implementation language: TypeScript (strict, ESM), Vite with plain TypeScript and no UI framework. Pure logic modules (state, reveal, lens geometry, diff, snippets) are built first and tested with fast-check. DOM modules follow, then styles and final wiring in `main.ts`. All web tests live in `apps/web/test/*.test.ts` and run under vitest with jsdom. Property tests use fast-check with at least 100 runs.
+Implementation language: TypeScript (strict, ESM), Vite with plain TypeScript and no UI framework. The plan builds a minimal vertical slice first (fixture picker, Document_View with the UV lens, basic styles), then stops at a review checkpoint so the user can judge the look. The Findings_List, paste and upload inputs, Exorcism_Panel, and polish follow.
+
+Test setup: the root `vitest.config.ts` is not changed, and `scanner-core` tests stay in the node environment. Web tests live in `apps/web/test/*.test.ts` (already matched by the root `include`). Tests that need a DOM start with `// @vitest-environment jsdom`; tests of pure modules run in node. There are four property tests (fast-check, at least 100 runs each); all other tests are lean unit or example tests.
 
 Every visual effect (glow, flicker, reveal, Marker) must be created only from an entry in `findings`, and animation must be disabled under Reduced_Motion (haunted-ui rule).
 
 ## Tasks
 
-- [ ] 1. Set up the web package, test tooling, and bundled fixtures
-  - In `apps/web/package.json`, add `@phantasmsoc/scanner-core` as `workspace:*` and dev dependencies `jsdom` and `fast-check`; add no UI framework
-  - Make `apps/web/test/*.test.ts` run under vitest with the jsdom environment (per-file `// @vitest-environment jsdom` or the root `vitest.config.ts`), so `bun run test` picks them up
-  - Add a Vite `?raw` type declaration (`apps/web/src/vite-env.d.ts` referencing `vite/client`)
-  - Create `apps/web/src/fixtures.ts` with `?raw` imports of at least six files from `../../../fixtures` (poisoned steering, poisoned skill, poisoned MCP tool, clean control, plus bidi-override, zero-width-readme, homoglyph-config) exposed as `FIXTURES: { name: string; content: string }[]`; keep each fixture's original file name for download
-  - Ensure `bun run typecheck` covers `apps/web`
-  - _Requirements: 1.1, 1.2, 8.3_
+- [x] 1. Set up the web package, test tooling, and bundled fixtures
+  - [x] 1.1 Configure `apps/web` for building and testing
+    - In `apps/web/package.json`, add `@phantasmsoc/scanner-core` as `workspace:*` and dev dependencies `jsdom` and `fast-check`; add no UI framework
+    - Do not edit the root `vitest.config.ts` or the root test environment; its `include` already matches `apps/*/test/**/*.test.ts`
+    - Add `apps/web/src/vite-env.d.ts` referencing `vite/client` for `?raw` imports
+    - Document in the plan notes that DOM tests use a per-file `// @vitest-environment jsdom` docblock
+    - Ensure `bun run typecheck` covers `apps/web`
+    - _Requirements: 8.3_
 
-- [ ] 2. Implement application state and scanner wiring
-  - [ ] 2.1 Create `apps/web/src/state.ts`
+  - [x] 1.2 Create `apps/web/src/fixtures.ts`
+    - `?raw` imports of at least six files from `../../../fixtures` (poisoned steering, poisoned skill, poisoned MCP tool, clean control, plus bidi-override, zero-width-readme, homoglyph-config), exposed as `FIXTURES: { name: string; content: string }[]`
+    - Keep each fixture's original file name (with extension) in `name` for download
+    - _Requirements: 1.1, 1.2_
+
+  - [x] 1.3 Write the bundled-fixtures test (node environment)
+    - **Property 4: Bundled fixtures keep their payloads**
+    - Create `apps/web/test/fixtures.test.ts` that imports `FIXTURES` from `../src/fixtures` (the same `?raw` path the app uses), reads each `fixtures/<name>.expected.json` with `node:fs`, and asserts `scan(content)` equals the expected Findings for every Fixture
+    - Assert every `.expected.json` in `fixtures/` has a matching `FIXTURES` entry and that `FIXTURES` has at least six entries including a poisoned steering, skill, MCP tool, and clean control file
+    - This test is not optional: it guards the demo content the page ships with
+    - **Validates: Requirements 1.1, 1.2, 1.3, 1.9**
+
+- [x] 2. Implement state, reveal text, and lens geometry
+  - [x] 2.1 Create `apps/web/src/state.ts`
     - Define `InputMode`, `AppState`, `ExorcismResult`
     - Implement `setDocument(text)` returning `{ findings }` via `scan` with no trim or normalize
-    - Implement `runExorcism(documentText)` returning `{ clean, removed, rescanFindings }` via `sanitize` and `scan`
-    - Implement `setLitFinding(state, index)` shared by tap and focus handlers, and a `withDocument(state, text)` update that clears `exorcism` and `litFindingIndex` in the same update
-    - _Requirements: 1.3, 1.4, 1.5, 1.9, 2.6, 2.7, 3.6, 5.2, 5.4, 5.11_
+    - Implement `setLitFinding(state, index)` shared by tap and focus handlers
+    - Implement `withDocument(state, text)` that updates `documentText` and `findings` and clears `exorcism` and `litFindingIndex` in the same update
+    - _Requirements: 1.3, 1.4, 1.5, 1.9, 2.6, 2.7, 3.6, 5.11_
 
-  - [ ]* 2.2 Write property test for setting the Document
-    - **Property 1: Setting the Document scans it with the Scanner**
-    - **Validates: Requirements 1.3, 1.4, 1.5**
-
-  - [ ]* 2.3 Write property test for unmodified Document text
-    - **Property 2: Document is passed to the Scanner unmodified**
-    - Include generators for leading/trailing whitespace and combining-mark sequences
-    - **Validates: Requirements 1.9**
-
-  - [ ]* 2.4 Write property test for sanitize/rescan pass-through
-    - **Property 12: Sanitizing and rescanning use the Scanner's own functions**
-    - **Validates: Requirements 5.2, 5.3, 5.4**
-
-  - [ ]* 2.5 Write property test for rescan of sanitized text
-    - **Property 14: Re-scanning sanitized text finds zero hidden-character Findings**
-    - **Validates: Requirements 5.4, 5.5**
-
-  - [ ]* 2.6 Write property test for clearing exorcism on Document change
-    - **Property 18: Changing the Document clears prior exorcism output**
-    - **Validates: Requirements 5.11**
-
-  - [ ]* 2.7 Write property test for Finding-free Documents
-    - **Property 20: Exorcism on a Finding-free Document removes nothing**
-    - Cover the state-level result (clean equals text, empty removed, empty rescan)
-    - **Validates: Requirements 5.10**
-
-- [ ] 3. Implement reveal text and lens geometry
-  - [ ] 3.1 Create `apps/web/src/reveal.ts`
+  - [x] 2.2 Create `apps/web/src/reveal.ts`
     - Implement `revealText(documentText, finding)` returning `decoded` when present, otherwise `"{type} U+XXXX ..."` for each code point in `[start, end)` (iterate by code point)
     - _Requirements: 2.4, 3.4_
 
-  - [ ]* 3.2 Write property test for fallback reveal text
-    - **Property 7: Findings without decoded text reveal type and code points**
-    - **Validates: Requirements 2.4**
-
-  - [ ] 3.3 Create `apps/web/src/lens.ts`
+  - [x] 2.3 Create `apps/web/src/lens.ts`
     - Export `LENS_RADIUS_PX = 140`, `CharPosition`, `GlyphMetrics`
     - Implement `layoutCodePoints`, `findingsNearPointer` (distance <= radius from the Finding start position), and `lensStyle` (radial-gradient centred on the pointer)
     - Return `[]` and do not throw for empty `findings`
-    - _Requirements: 2.2, 2.3_
+    - _Requirements: 2.2, 2.3, 2.9_
 
-  - [ ]* 3.4 Write property test for lens containment
-    - **Property 5: Lens containment matches pixel distance to the pointer**
-    - **Validates: Requirements 2.2**
+  - [x]* 2.4 Write property test for lens reveal
+    - **Property 1: Lens reveal matches findings**
+    - Generate text with hidden characters, run `scan`, use fixed `GlyphMetrics`, and a random pointer; assert the revealed set equals the Findings within 140 px and each revealed text equals `decoded` or the type and code point fallback; include the zero-Finding case
+    - Runs in node; no jsdom needed
+    - **Validates: Requirements 2.2, 2.4, 2.9, 2.10**
 
-  - [ ]* 3.5 Write property test for lens centring
-    - **Property 6: Lens glow is centred on the pointer**
-    - **Validates: Requirements 2.3**
+- [x] 3. Build the vertical slice: fixture picker and Document_View with lens
+  - [x] 3.1 Create `apps/web/src/inputs.ts` with the Fixture_Picker only
+    - Populate a `<select>` from `FIXTURES`; on change call `withDocument` with the Fixture content and remember the Fixture file name for download
+    - Leave paste and upload for task 6
+    - _Requirements: 1.1, 1.3_
 
-- [ ] 4. Implement diff, snippets, and guardrails config
-  - [ ] 4.1 Create `apps/web/src/diff.ts`
-    - Implement `DiffEntry`, `buildDiff(documentText, removed)` (one entry per removed code point with code point, type, offset) and `reconstruct(clean, diff)`
-    - _Requirements: 5.3_
+  - [x] 3.2 Create `apps/web/src/document-view.ts`
+    - Render each code point, wrapping Finding spans in `<mark data-finding-index>` Markers; render a base layer and an overlay layer holding only revealed text
+    - Handle `pointermove` and `pointerleave` for `pointerType` mouse or pen only: update the Lens and overlay using `lens.ts` and `reveal.ts`; remove the Lens on leave and keep only the Lit_Finding revealed
+    - Handle touch tap on a Marker via `setLitFinding`; attach no drag handlers for touch
+    - Render a "no hidden characters found" message and no Marker, Lens, or overlay when `findings` is empty
+    - Create effect classes only while iterating `findings`; for the Lit_Finding add a static outline class (animation classes are gated by the `reduced-motion` body class added in task 8)
+    - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6, 2.8, 2.9, 2.10_
 
-  - [ ]* 4.2 Write property test for diff reconstruction
-    - **Property 13: The diff reconstructs the original Document**
-    - **Validates: Requirements 5.3**
+  - [x] 3.3 Create `apps/web/src/styles.css` with basic styles
+    - Dark background, monospace Document_View with `overflow-x: auto` and `overflow-wrap: anywhere`, UV_Glow `#B829FF` accent for Markers, Lens, and Lit_Findings, readable body text
+    - Visible focus indicator on interactive controls
+    - Phone-width polish and reduced-motion rules come in task 8
+    - _Requirements: 7.4, 8.1, 8.2, 3.9_
 
-  - [ ] 4.3 Create `apps/web/src/snippets.ts` and `apps/web/src/guardrails.ts`
+  - [x] 3.4 Wire the minimal page in `apps/web/index.html` and `apps/web/src/main.ts`
+    - Page structure with the Fixture_Picker and Document_View only
+    - In `main.ts` hold the single `AppState`, import `styles.css`, connect the Fixture_Picker, `scan`, and Document_View, and load an initial poisoned Fixture so the page opens with the lens working
+    - _Requirements: 1.3, 2.1, 2.2, 2.3, 8.3_
+
+- [ ] 4. STOP checkpoint - Review the look before continuing
+  - **STOP: execution pauses here for the user to review the look.** Do not start task 5 or any later task until the user approves
+  - Ensure all tests pass, then ask the user to run `bun run --cwd apps/web dev` (or the web package's dev script) manually and review the page: the dark theme, UV glow, Markers, and the lens reveal over a fixture
+  - Apply any style or layout feedback from the user before moving on
+
+- [ ] 5. Add the Findings_List and Reveal_All_Control
+  - [ ] 5.1 Create `apps/web/src/findings-list.ts` and wire it into `index.html` and `main.ts`
+    - `<button aria-expanded>` labelled "Reveal all" toggling the list on click, Enter, and Space
+    - `<ul role="list" aria-label="Findings">` with one `<li tabindex="0">` per Finding in the order given, showing type, start, end, severity, and `revealText`; `focus` and tap call `setLitFinding`
+    - Render a single "No findings" entry when empty
+    - _Requirements: 2.7, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
+
+  - [ ]* 5.2 Write property test for the Findings_List
+    - **Property 2: Findings list matches scan() output**
+    - Use `// @vitest-environment jsdom`; for generated text render the list from `scan(text)` and assert entry count, order, and that each entry contains type, start, end, severity, and revealed text; zero Findings yields exactly one "no findings" entry
+    - **Validates: Requirements 3.4, 3.5, 3.8**
+
+- [ ] 6. Add paste and upload inputs
+  - [ ] 6.1 Extend `apps/web/src/inputs.ts` and wire into `index.html` and `main.ts`
+    - Export `SUPPORTED_EXTENSIONS`, `hasSupportedExtension`, `unsupportedExtensionMessage` (lists all four extensions), `readFailureMessage(fileName)`
+    - Paste_Input `<textarea>` calls `withDocument` with the exact value (no trim or normalize); Upload_Input `<input type="file">` with `FileReader.readAsText`
+    - On unsupported extension or read error set `inputMessage` and leave the Document unchanged; track the loaded file name for download
+    - _Requirements: 1.4, 1.5, 1.6, 1.7, 1.9_
+
+  - [ ]* 6.2 Write unit tests for inputs
+    - Use `// @vitest-environment jsdom`
+    - Cover unsupported extension keeps the Document and lists the extensions, failed read names the file and keeps the Document, paste passes leading and trailing whitespace unchanged to `scan`, and zero calls to `fetch`, `XMLHttpRequest`, and `WebSocket` across fixture, paste, and upload flows
+    - _Requirements: 1.6, 1.7, 1.8, 1.9_
+
+- [ ] 7. Add the Exorcism_Panel
+  - [ ] 7.1 Add `runExorcism` to `apps/web/src/state.ts` and create `apps/web/src/diff.ts`
+    - `runExorcism(documentText)` returns `{ clean, removed, rescanFindings }` via `sanitize` and `scan`
+    - `buildDiff(documentText, removed)` returns one entry per removed code point with code point, type, and offset; `reconstruct(clean, diff)` rebuilds the original
+    - _Requirements: 5.2, 5.3, 5.4_
+
+  - [ ] 7.2 Create `apps/web/src/clipboard.ts` and `apps/web/src/download.ts`
+    - `copyText(text, onResult)` feature-checks `navigator.clipboard`, wraps `writeText` in try/catch, reports success or failure
+    - `downloadPayload(text, fileName)` returns `{ text, fileName }` unchanged (default name `document.txt` for pasted text); `downloadText` builds a `Blob` and triggers an anchor `download` from it
+    - _Requirements: 5.7, 5.8, 5.9, 6.2, 6.7_
+
+  - [ ] 7.3 Create `apps/web/src/snippets.ts` and `apps/web/src/guardrails.ts`
     - `TS_SNIPPET` and `PYTHON_SNIPPET` iterate by code point and remove tag, zero-width, bidi, variation, and surrogate ranges matching `packages/scanner-core/src/ranges.ts`
     - `GUARDRAILS_CONFIG` has a denied topic for U+E0000 to U+E007F and a label stating it is a second layer of defence, not a replacement for sanitizing
     - _Requirements: 6.1, 6.3, 6.4, 6.5, 6.6_
 
-  - [ ]* 4.4 Write property test for the TypeScript snippet
-    - **Property 19: The TypeScript snippet removes exactly the hidden-character code points**
-    - Execute `TS_SNIPPET` via `new Function`, compare with `sanitize(text).clean` minus homoglyph handling; generators include astral code points and lone surrogates
-    - Add an example test that the Python snippet source lists the same ranges as the range table
-    - **Validates: Requirements 6.3, 6.4**
-
-- [ ] 5. Checkpoint - Ensure all tests pass
-  - Ensure all tests pass, ask the user if questions arise.
-
-- [ ] 6. Implement browser helpers
-  - [ ] 6.1 Create `apps/web/src/clipboard.ts` and `apps/web/src/download.ts`
-    - `copyText(text, onResult)` feature-checks `navigator.clipboard`, wraps `writeText` in try/catch, reports success or failure
-    - `downloadText(text, fileName)` builds a `Blob` and triggers an anchor `download` with the exact original name and extension; default name `document.txt` for pasted text
-    - _Requirements: 5.7, 5.8, 5.9, 6.2, 6.7_
-
-  - [ ] 6.2 Create `apps/web/src/reduced-motion.ts`
-    - `isReducedMotion()` and `watchReducedMotion(onChange)` returning an unsubscribe function, based on `matchMedia('(prefers-reduced-motion: reduce)')`
-    - _Requirements: 4.1, 4.3_
-
-- [ ] 7. Implement the Document_View
-  - [ ] 7.1 Create `apps/web/src/document-view.ts`
-    - Render each code point, wrapping Finding spans in `<mark data-finding-index>` Markers; render a base layer and an overlay layer holding only revealed text
-    - Handle `pointermove`/`pointerleave` for `pointerType` mouse or pen only: update the Lens and overlay using `lens.ts`; remove the Lens on leave and keep only the Lit_Finding revealed
-    - Handle touch tap on a Marker via `setLitFinding`; attach no drag handlers for touch
-    - Render a "no hidden characters found" message and no Marker, Lens, or overlay when `findings` is empty
-    - Create effect classes only while iterating `findings`; under Reduced_Motion use a static outline class for the Lit_Finding and no animation classes
-    - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6, 2.8, 2.9, 2.10, 4.1, 4.2_
-
-  - [ ]* 7.2 Write property test for effects tied to Findings
-    - **Property 9: Every rendered effect corresponds to a real Finding**
-    - **Validates: Requirements 2.10**
-
-  - [ ]* 7.3 Write property test for reduced motion rendering
-    - **Property 11: Reduced motion removes animation but keeps reveal state**
-    - **Validates: Requirements 4.1, 4.2**
-
-- [ ] 8. Implement the Findings_List and Reveal_All_Control
-  - [ ] 8.1 Create `apps/web/src/findings-list.ts`
-    - `<button aria-expanded>` labelled "Reveal all" toggling the list on click, Enter, and Space
-    - `<ul role="list" aria-label="Findings">` with one `<li tabindex="0">` per Finding in the given order, showing type, start, end, severity, and `revealText`; `focus` and tap call `setLitFinding`
-    - Render a single "No findings" entry when empty
-    - _Requirements: 2.7, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
-
-  - [ ]* 8.2 Write property test for list rendering
-    - **Property 10: Findings_List renders every Finding, in order, with its fields**
-    - **Validates: Requirements 3.4, 3.5, 3.8**
-
-  - [ ]* 8.3 Write property test for activation
-    - **Property 8: Activating a Finding's representation lights that Finding**
-    - Parameterize over Marker tap, list tap, and list focus
-    - **Validates: Requirements 2.6, 2.7, 3.6**
-
-- [ ] 9. Implement inputs
-  - [ ] 9.1 Create `apps/web/src/inputs.ts`
-    - Export `SUPPORTED_EXTENSIONS`, `hasSupportedExtension`, `unsupportedExtensionMessage` (lists all four extensions), `readFailureMessage(fileName)`
-    - Wire Fixture_Picker `<select>`, Paste_Input `<textarea>` (no trim or normalize), and Upload_Input `<input type="file">` with `FileReader.readAsText`; on unsupported extension or read error set `inputMessage` and leave the Document unchanged
-    - Track the loaded file name for download
-    - _Requirements: 1.3, 1.4, 1.5, 1.6, 1.7, 1.9_
-
-  - [ ]* 9.2 Write property test for unsupported extensions
-    - **Property 3: Unsupported upload extension leaves the Document unchanged**
-    - **Validates: Requirements 1.6**
-
-  - [ ]* 9.3 Write property test for failed reads
-    - **Property 4: A failed file read leaves the Document unchanged**
-    - **Validates: Requirements 1.7**
-
-  - [ ]* 9.4 Write integration test for zero network use
-    - Spy on `globalThis.fetch`, `XMLHttpRequest`, and `WebSocket` across fixture, paste, and upload flows and assert zero calls
-    - _Requirements: 1.8_
-
-- [ ] 10. Implement the Exorcism_Panel
-  - [ ] 10.1 Create `apps/web/src/exorcism-panel.ts`
-    - "Run exorcism" button calling `runExorcism`; show Sanitized_File in a read-only element with copy and download controls, Diff_View from `buildDiff`, and Rescan_Result (zero-hidden-types confirmation, or remaining Findings labelled "not clean")
-    - State "nothing was removed" with zero-Finding Rescan_Result for Finding-free Documents
+  - [ ] 7.4 Create `apps/web/src/exorcism-panel.ts` and wire it into `index.html`, `main.ts`, and `styles.css`
+    - "Run exorcism" button calling `runExorcism`; Sanitized_File in a read-only element with copy and download controls, Diff_View from `buildDiff`, Rescan_Result (zero-hidden-characters confirmation, or remaining Findings labelled "not clean")
+    - State "nothing was removed" with a zero-Finding Rescan_Result for Finding-free Documents; clear the output when the Document changes
     - Show TypeScript and Python Snippets and the Guardrails_Config with its second-layer label, each with a copy control using `copyText`; on failure show "copy failed" and keep the text visible
-    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 6.1, 6.2, 6.5, 6.6, 6.7_
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 6.1, 6.2, 6.5, 6.6, 6.7_
 
-  - [ ]* 10.2 Write property test for remaining Findings
-    - **Property 15: Remaining homoglyph findings after exorcism are shown as not clean**
-    - **Validates: Requirements 5.6**
+  - [ ]* 7.5 Write property test for the sanitized download
+    - **Property 3: Sanitized download has zero hidden-character findings**
+    - For generated text and file names, assert `downloadPayload(runExorcism(text).clean, name).text` equals `sanitize(text).clean`, keeps the file name and extension, and `scan` of it has zero `tag`, `zero-width`, `bidi`, `variation`, or `surrogate` Findings
+    - Runs in node; no jsdom needed
+    - **Validates: Requirements 5.2, 5.4, 5.5, 5.9**
 
-  - [ ]* 10.3 Write property test for copy controls
-    - **Property 16: Copying any displayed text writes exactly that text to the clipboard**
-    - Parameterize over Sanitized_File, TS snippet, Python snippet, and Guardrails_Config, with success and failure clipboard mocks
-    - **Validates: Requirements 5.7, 5.8, 6.2, 6.7**
+  - [ ]* 7.6 Write unit tests for snippets and diff
+    - Execute `TS_SNIPPET` via `new Function` on fixed samples (including an astral code point and a lone surrogate) and compare with `sanitize(text).clean` minus homoglyph handling
+    - Assert the Python snippet source lists the same character ranges as the scanner's range table in `packages/scanner-core/src/ranges.ts`
+    - Assert `reconstruct(clean, buildDiff(...))` equals the original for a fixture
+    - _Requirements: 6.3, 6.4, 5.3_
 
-  - [ ]* 10.4 Write property test for download naming
-    - **Property 17: Download preserves the original file name and extension**
-    - **Validates: Requirements 5.9**
+  - [ ]* 7.7 Write unit tests for the panel
+    - Use `// @vitest-environment jsdom`
+    - Cover the "nothing was removed" message for a clean Document, the "zero hidden-character Findings remain" confirmation, copy success and failure messages with the text kept visible, and that changing the Document clears the output
+    - _Requirements: 5.5, 5.8, 5.10, 5.11, 6.2, 6.7_
 
-  - [ ]* 10.5 Write unit tests for the panel
-    - Cover the Finding-free message (Property 20 at the UI level), the "zero hidden-character Findings remain" confirmation, snippet and guardrails labelling, and presence on the same page with no routing
-    - _Requirements: 5.1, 5.5, 5.10, 6.1, 6.5, 6.6_
+- [ ] 8. Add reduced motion, phone layout, and final polish
+  - [ ] 8.1 Create `apps/web/src/reduced-motion.ts` and finish `styles.css` and `main.ts`
+    - `isReducedMotion()` and `watchReducedMotion(onChange)` returning an unsubscribe function, based on `matchMedia('(prefers-reduced-motion: reduce)')`; attach once in `main.ts` to toggle `body.reduced-motion` without reload
+    - `body.reduced-motion` disables flicker, pulse, and glow keyframes and keeps a static outline for the Lit_Finding
+    - Phone-width layout (360 to 599 px): single column, no horizontal page scroll, 44 by 44 px minimum touch targets, Fixture_Picker above the fold, "Reveal all" visible without scrolling; body text contrast of at least 4.5:1
+    - _Requirements: 3.1, 3.9, 4.1, 4.2, 4.3, 7.1, 7.2, 7.3, 8.1, 8.2_
 
-- [ ] 11. Implement styles
-  - Create `apps/web/src/styles.css`: dark background, UV_Glow `#B829FF` accent for Markers, Lens, and Lit_Findings, body text contrast of at least 4.5:1
-  - Visible focus indicator on every interactive control
-  - Phone-width layout (360 to 599 px): single column, no horizontal page scroll, 44 by 44 px minimum touch targets, Fixture_Picker above the fold, "Reveal all" visible without scrolling
-  - Document_View lines scroll horizontally inside the view or wrap (`overflow-x: auto`, `overflow-wrap: anywhere`)
-  - `body.reduced-motion` disables flicker, pulse, and glow keyframes and uses a static `box-shadow` outline for the Lit_Finding
-  - _Requirements: 3.1, 3.9, 4.1, 4.2, 7.1, 7.2, 7.3, 7.4, 8.1, 8.2_
+  - [ ]* 8.2 Write unit tests for structure and static content
+    - Use `// @vitest-environment jsdom`
+    - Cover Reveal_All_Control `aria-expanded` toggling and Tab reachability, Findings_List role and accessible name, pointer leave removes the Lens, touch input attaches no drag Lens, reduced-motion media change toggles `body.reduced-motion`, and `apps/web/package.json` declares no UI framework
+    - _Requirements: 2.5, 2.8, 3.3, 3.7, 4.3, 8.3_
 
-- [ ] 12. Wire the application together
-  - [ ] 12.1 Update `apps/web/index.html` and `apps/web/src/main.ts`
-    - Add the page structure: inputs, Document_View, Reveal_All_Control and Findings_List, Exorcism_Panel on one page
-    - In `main.ts` hold the single `AppState`, import `styles.css`, connect inputs, `scan`, Document_View, Findings_List, and Exorcism_Panel, and attach `watchReducedMotion` once to toggle `body.reduced-motion` without reload
-    - Load an initial Fixture so the page opens with a Document
-    - _Requirements: 1.3, 3.1, 4.3, 5.1, 5.11, 8.3_
-
-  - [ ]* 12.2 Write unit tests for structure and static content
-    - Fixture_Picker lists at least six Fixtures including the four required kinds
-    - Reveal_All_Control `aria-expanded` toggling and Tab reachability; Findings_List role and accessible name
-    - Pointer leave removes the Lens; touch input attaches no drag Lens; reduced-motion media change toggles `body.reduced-motion` without reload
-    - `apps/web/package.json` declares no UI framework and imports `scan` and `sanitize` from `@phantasmsoc/scanner-core`
-    - _Requirements: 1.1, 2.5, 2.8, 3.1, 3.3, 3.7, 3.9, 4.3, 7.1, 7.2, 8.3_
-
-- [ ] 13. Final checkpoint - Ensure all tests pass
+- [ ] 9. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
-- Tasks marked with `*` are optional and can be skipped for faster MVP
+- Tasks marked with `*` are optional and can be skipped for faster MVP; task 1.3 (bundled fixtures) is deliberately not optional
+- Task 4 is a STOP point: execution pauses for the user to review the look before task 5 starts
 - Each task references specific requirements for traceability
-- Checkpoints ensure incremental validation
-- Property tests validate universal correctness properties from the design (Properties 1 to 20)
-- Unit tests validate static content, structure, and state transitions
+- Four property tests validate the correctness properties in the design (Properties 1 to 4); the rest are lean unit tests
+- Do not change the root `vitest.config.ts`; DOM tests opt in to jsdom with a per-file `// @vitest-environment jsdom` docblock
 - Run tests with `bun run test` and typecheck with `bun run typecheck`
 
 ## Task Dependency Graph
@@ -221,16 +177,18 @@ Every visual effect (glow, flicker, reveal, Marker) must be created only from an
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["1"] },
-    { "id": 1, "tasks": ["2.1", "3.1", "3.3", "4.1", "4.3"] },
-    { "id": 2, "tasks": ["2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "3.2", "3.4", "3.5", "4.2", "4.4"] },
-    { "id": 3, "tasks": ["5"] },
-    { "id": 4, "tasks": ["6.1", "6.2", "9.1"] },
-    { "id": 5, "tasks": ["7.1", "8.1", "9.2", "9.3", "9.4", "10.1"] },
-    { "id": 6, "tasks": ["7.2", "7.3", "8.2", "8.3", "10.2", "10.3", "10.4", "10.5", "11"] },
-    { "id": 7, "tasks": ["12.1"] },
-    { "id": 8, "tasks": ["12.2"] },
-    { "id": 9, "tasks": ["13"] }
+    { "id": 0, "tasks": ["1.1"] },
+    { "id": 1, "tasks": ["1.2"] },
+    { "id": 2, "tasks": ["1.3", "2.1", "2.2", "2.3"] },
+    { "id": 3, "tasks": ["2.4", "3.1", "3.2", "3.3"] },
+    { "id": 4, "tasks": ["3.4"] },
+    { "id": 5, "tasks": ["4"] },
+    { "id": 6, "tasks": ["5.1", "7.1", "7.2", "7.3"] },
+    { "id": 7, "tasks": ["5.2", "6.1", "7.5", "7.6"] },
+    { "id": 8, "tasks": ["6.2", "7.4"] },
+    { "id": 9, "tasks": ["7.7", "8.1"] },
+    { "id": 10, "tasks": ["8.2"] },
+    { "id": 11, "tasks": ["9"] }
   ]
 }
 ```
