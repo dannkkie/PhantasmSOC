@@ -8,6 +8,7 @@
   --uv-text: #ecd3ff;
   --uv-soft: rgba(184, 41, 255, 0.18);
   --uv-deep: #12061d;
+  --uv-lens-bg: #08020d;
   --critical: #ff4d6d;
   --warn: #ffc66b;
   --clean: #7fe3b5;
@@ -78,6 +79,10 @@ input[type='file']::file-selector-button {
 :focus-visible { outline: 2px solid var(--uv-text); outline-offset: 2px; }
 
 /* Findings list */
+.findings-summary { margin: 0 0 0.75rem; font: 600 0.95rem/1.4 var(--mono); color: var(--clean); }
+.findings-summary[data-level='critical'] { color: var(--critical); }
+.findings-summary[data-level='warn'] { color: var(--warn); }
+.findings-summary[data-level='info'] { color: var(--uv-text); }
 .findings-list { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; max-height: 50vh; overflow: auto; }
 .finding {
   display: grid; gap: 0.2rem; padding: 0.6rem 0.75rem; min-height: 44px;
@@ -85,7 +90,7 @@ input[type='file']::file-selector-button {
   border-radius: 4px; cursor: pointer;
 }
 .finding--none { border-left-color: var(--panel-edge); color: var(--muted); cursor: default; }
-.finding[aria-current='true'] { border-color: var(--uv); background: var(--uv-deep); }
+.finding[aria-current='true'] { border-color: var(--uv); background: var(--uv-lens-bg); }
 .finding-meta { font: 0.75rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .finding.severity--critical .finding-meta { color: var(--critical); }
 .finding.severity--warn .finding-meta { color: var(--warn); }
@@ -117,9 +122,9 @@ input[type='file']::file-selector-button {
 .uv-layer {
   position: absolute; top: var(--pad-top); left: var(--pad-x); right: var(--pad-x);
   z-index: 1; pointer-events: none;
-  color: var(--uv); background: var(--uv-deep);
+  color: var(--uv); background: var(--uv-lens-bg);
   text-shadow: 0 0 4px rgba(184, 41, 255, 0.9), 0 0 10px rgba(184, 41, 255, 0.5);
-  box-shadow: 0 0 0 100vmax var(--uv-deep);
+  box-shadow: 0 0 0 100vmax var(--uv-lens-bg);
 }
 .uv-layer .reveal { display: none; }
 .uv-layer .marker { border-bottom-color: var(--uv-text); }
@@ -196,7 +201,6 @@ input[type='file']::file-selector-button {
 .copy-status { font-size: 0.85rem; color: var(--clean); }
 .copy-status.is-error { color: var(--warn); }
 .remedies-wrap { margin-top: 1rem; }
-.remedies-wrap summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-family: var(--mono); color: var(--uv-text); }
 .second-layer { margin: 0 0 0.5rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--warn); color: var(--text); font-size: 0.9rem; }
 
 /* Motion: only when allowed. Markers pulse gently; reveals flicker once. */
@@ -215,4 +219,49 @@ input[type='file']::file-selector-button {
 
 @media (min-width: 900px) {
   .lab { grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr); align-items: start; }
+}
+.example-note { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.85rem; font-style: italic; }
+.chip-toggle { margin-top: 0.5rem; }
+.btn-secondary { border-color: var(--uv); color: var(--uv-text); }
+.btn-secondary:hover { background: var(--uv-deep); }
+.btn-secondary:focus-visible { outline: 2px solid var(--uv-text); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(184, 41, 255, 0.45); }
+.btn-toggle { display: inline-flex; align-items: center; gap: 0.5rem; }
+.btn-toggle .chevron { display: inline-block; line-height: 1; }
+.btn-toggle[aria-expanded='true'] .chevron { transform: rotate(90deg); }
+.btn-toggle[aria-expanded='true'] { background: var(--uv-deep); }
+.chip-toggle .btn-toggle { font-size: 0.8rem; }
+.chip-toggle .diff-chips { margin-top: 0.5rem; }
+.remedies { margin-top: 0.5rem; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .btn-toggle .chevron { transition: transform 150ms ease; }
+}
+
+/* Reduced motion: no pulse, flicker or fade; the reveal and static outline stay. */
+body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after {
+  animation: none !important; transition: none !important;
+}
+
+/* Touch: give inline Markers a 44 px tap target without moving the text. */
+@media (pointer: coarse) {
+  .marker::after {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+}
+
+/* Phone width: one column, compact header so the picker and "Reveal all" sit above the fold. */
+@media (max-width: 599px) {
+  .site-header { padding: 0.75rem 0.75rem 0; }
+  .site-header h1 { font-size: 1.2rem; }
+  .tagline { font-size: 0.85rem; }
+  .lab { padding: 0.75rem; gap: 0.75rem; }
+  .col { gap: 0.75rem; }
+  .panel { padding: 0.75rem; }
+  .field { margin-bottom: 0.5rem; }
+  #paste-input { min-height: 44px; height: 44px; }
+  .document-view { max-height: 60vh; --pad-x: 0.6rem; }
+  .doc-text { font-size: 0.85rem; }
+  .reveal { max-width: 70vw; }
+  .btn { width: 100%; }
+  .actions .btn { width: auto; }
 }

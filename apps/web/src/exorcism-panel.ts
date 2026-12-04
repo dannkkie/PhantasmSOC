@@ -3,9 +3,10 @@ import { copyText, type CopyResult } from './clipboard';
 import { buildDiff, formatCodePoint, type DiffEntry } from './diff';
 import { HIDDEN_TYPES } from './document-view';
 import { downloadPayload, downloadText } from './download';
-import { GUARDRAILS_CONFIG, GUARDRAILS_LABEL } from './guardrails';
+import { GUARDRAILS_CONFIG, GUARDRAILS_LABEL, GUARDRAILS_NOTE } from './guardrails';
 import { PYTHON_SNIPPET, TS_SNIPPET } from './snippets';
 import type { ExorcismResult } from './state';
+import { wireToggle } from './toggle';
 
 type Copier = (text: string, onResult: (result: CopyResult) => void) => Promise<void>;
 
@@ -46,6 +47,25 @@ function groupDiff(diff: readonly DiffEntry[], removed: readonly Finding[]): { f
     .map((finding) => ({ finding, entries: diff.filter((d) => d.offset >= finding.start && d.offset < finding.end) }));
 }
 
+/** Removed code points, collapsed behind a native "Show N characters" toggle. */
+let chipListId = 0;
+
+function chipToggle(doc: Document, entries: readonly DiffEntry[]): HTMLElement {
+  const n = entries.length;
+  const showLabel = `Show ${n} hidden character${n === 1 ? '' : 's'}`;
+  const hideLabel = 'Hide characters';
+  const chips = h(
+    doc,
+    'ul',
+    { className: 'diff-chips' },
+    ...entries.map((d) => h(doc, 'li', { className: 'chip', text: `- ${formatCodePoint(d.codePoint)} @${d.offset}` })),
+  );
+  chips.id = `removed-chars-${++chipListId}`;
+  const button = h(doc, 'button');
+  wireToggle(button, chips, { show: showLabel, hide: hideLabel });
+  return h(doc, 'div', { className: 'chip-toggle' }, button, chips);
+}
+
 export type ExorcismPanel = {
   show(result: ExorcismResult, documentText: string, fileName: string): void;
   clear(): void;
@@ -69,6 +89,7 @@ export function createExorcismPanel(
     copyBlock(doc, PYTHON_SNIPPET, copy),
     h(doc, 'h3', { text: 'Amazon Bedrock Guardrails: denied topics' }),
     h(doc, 'p', { className: 'second-layer', text: GUARDRAILS_LABEL }),
+    h(doc, 'p', { className: 'example-note', text: GUARDRAILS_NOTE }),
     copyBlock(doc, GUARDRAILS_CONFIG, copy),
   );
 
@@ -128,12 +149,7 @@ export function createExorcismPanel(
             { className: `diff-group severity--${finding.severity}` },
             h(doc, 'p', { className: 'diff-head', text: head }),
             ...(finding.decoded ? [h(doc, 'p', { className: 'diff-decoded', text: `“${finding.decoded}”` })] : []),
-            h(
-              doc,
-              'ul',
-              { className: 'diff-chips' },
-              ...entries.map((d) => h(doc, 'li', { className: 'chip', text: `- ${formatCodePoint(d.codePoint)} @${d.offset}` })),
-            ),
+            chipToggle(doc, entries),
           ),
         );
       }

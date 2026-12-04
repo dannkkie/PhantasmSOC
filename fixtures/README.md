@@ -15,6 +15,5 @@ Each fixture `<name>.<ext>` has a `<name>.expected.json` listing the findings `s
 | `homoglyph-config.md` | Cyrillic lookalike letters in a command name |
 | `bidi-override.md` | Bidi right-to-left override (U+202E) and pop (U+202C) around a reversed command that displays as `echo-boo` |
 | `clean-control.md` | Ordinary text with no hidden characters (expects no findings) |
-| `demo-haunted.md` | Demo file for the web UI. Same content as `poisoned-steering.md`. No expected file. |
 
 Do not run `sanitize` over these files in place. Do not normalize or trim them. Either change breaks the fixtures.

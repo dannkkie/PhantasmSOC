@@ -5,6 +5,8 @@
 export const GUARDRAILS_LABEL =
   'Second layer of defence, not a replacement for sanitizing. Denied topics block or flag a prompt or response; they do not clean it. Strip hidden characters first, then add this guardrail.';
 
+export const GUARDRAILS_NOTE = 'Example: check field names against the current Bedrock Guardrails docs.';
+
 export const GUARDRAILS_CONFIG = String.raw`{
   "name": "unicode-tag-smuggling",
   "description": "Second layer of defence against hidden Unicode tag characters (U+E0000-U+E007F). Not a replacement for sanitizing.",

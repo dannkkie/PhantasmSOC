@@ -33,6 +33,7 @@
         </section>
         <section class="panel findings" aria-labelledby="findings-heading">
           <h2 id="findings-heading">Findings</h2>
+          <p id="findings-summary" class="findings-summary"></p>
           <button id="reveal-all" class="btn btn-reveal" type="button">Reveal all</button>
           <ul id="findings-list" class="findings-list"></ul>
         </section>
@@ -53,10 +54,10 @@
             <button id="run-exorcism" class="btn btn-exorcise" type="button">Run exorcism</button>
           </div>
           <div id="exorcism-output" class="exorcism-output" aria-live="polite" hidden></div>
-          <details class="remedies-wrap">
-            <summary>Fix it in your own pipeline</summary>
+          <div class="remedies-wrap">
+            <button id="remedies-toggle" type="button">Fix it in your own pipeline</button>
             <div id="remedies" class="remedies"></div>
-          </details>
+          </div>
         </section>
       </div>
     </main>

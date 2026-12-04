@@ -3,8 +3,10 @@ import { createDocumentView } from './document-view';
 import { createExorcismPanel } from './exorcism-panel';
 import { createFindingsList } from './findings-list';
 import { FIXTURES } from './fixtures';
-import { hauntingStatus, vignetteStrength } from './haunting';
+import { findingsSummary, hauntingStatus, vignetteStrength } from './haunting';
 import { createFixturePicker, createPasteInput, createUploadInput } from './inputs';
+import { watchReducedMotion } from './reduced-motion';
+import { wireToggle } from './toggle';
 import { initialState, runExorcism, setLitFinding, withDocument, type AppState, type InputMode } from './state';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -15,10 +17,14 @@ function el<T extends HTMLElement>(id: string): T {
 
 let state: AppState = initialState();
 
+// Applies a changed preference live, without a reload.
+watchReducedMotion((reduced) => document.body.classList.toggle('reduced-motion', reduced));
+
 const fileLabel = el<HTMLParagraphElement>('doc-file');
 const status = el<HTMLParagraphElement>('haunt-status');
 const vignette = el<HTMLDivElement>('vignette');
 const inputMessage = el<HTMLParagraphElement>('input-message');
+const findingsSummaryLine = el<HTMLParagraphElement>('findings-summary');
 
 function light(index: number, scroll: boolean): void {
   state = setLitFinding(state, index);
@@ -34,6 +40,10 @@ const list = createFindingsList(el<HTMLButtonElement>('reveal-all'), el<HTMLULis
   },
 });
 const exorcism = createExorcismPanel(el('exorcism-output'), el('remedies'));
+wireToggle(el<HTMLButtonElement>('remedies-toggle'), el('remedies'), {
+  show: 'Fix it in your own pipeline',
+  hide: 'Hide pipeline fixes',
+});
 
 function showInputMessage(message: string | null): void {
   state = { ...state, inputMessage: message };
@@ -47,6 +57,9 @@ function renderHaunting(): void {
   status.textContent = text;
   status.dataset.level = level;
   vignette.style.setProperty('--vignette', String(vignetteStrength(state.findings)));
+  const summary = findingsSummary(state.findings);
+  findingsSummaryLine.textContent = summary.text;
+  findingsSummaryLine.dataset.level = summary.level;
 }
 
 function loadDocument(text: string, fileName: string, inputMode: InputMode): void {

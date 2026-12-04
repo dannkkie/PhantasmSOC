@@ -148,22 +148,22 @@ Every visual effect (glow, flicker, reveal, Marker) must be created only from an
     - Cover the "nothing was removed" message for a clean Document, the "zero hidden-character Findings remain" confirmation, copy success and failure messages with the text kept visible, and that changing the Document clears the output
     - _Requirements: 5.5, 5.8, 5.10, 5.11, 6.2, 6.7_
 
-  - [ ] 7.8 STOP checkpoint - Review the exorcism panel before continuing
+  - [x] 7.8 STOP checkpoint - Review the exorcism panel before continuing
     - **STOP: execution pauses here for the user to review the exorcism panel, the status line, the vignette and the stronger lens.** Do not start task 8 until the user approves
 
-- [ ] 8. Add reduced motion, phone layout, and final polish
-  - [ ] 8.1 Create `apps/web/src/reduced-motion.ts` and finish `styles.css` and `main.ts`
+- [x] 8. Add reduced motion, phone layout, and final polish
+  - [x] 8.1 Create `apps/web/src/reduced-motion.ts` and finish `styles.css` and `main.ts`
     - `isReducedMotion()` and `watchReducedMotion(onChange)` returning an unsubscribe function, based on `matchMedia('(prefers-reduced-motion: reduce)')`; attach once in `main.ts` to toggle `body.reduced-motion` without reload
     - `body.reduced-motion` disables flicker, pulse, and glow keyframes and keeps a static outline for the Lit_Finding
     - Phone-width layout (360 to 599 px): single column, no horizontal page scroll, 44 by 44 px minimum touch targets, Fixture_Picker above the fold, "Reveal all" visible without scrolling; body text contrast of at least 4.5:1
     - _Requirements: 3.1, 3.9, 4.1, 4.2, 4.3, 7.1, 7.2, 7.3, 8.1, 8.2_
 
-  - [ ]* 8.2 Write unit tests for structure and static content
+  - [x]* 8.2 Write unit tests for structure and static content
     - Use `// @vitest-environment jsdom`
     - Cover Reveal_All_Control `aria-expanded` toggling and Tab reachability, Findings_List role and accessible name, pointer leave removes the Lens, touch input attaches no drag Lens, reduced-motion media change toggles `body.reduced-motion`, and `apps/web/package.json` declares no UI framework
     - _Requirements: 2.5, 2.8, 3.3, 3.7, 4.3, 8.3_
 
-- [ ] 9. Final checkpoint - Ensure all tests pass
+- [x] 9. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

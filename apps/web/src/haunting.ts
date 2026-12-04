@@ -19,3 +19,11 @@ export function vignetteStrength(findings: readonly Finding[]): number {
   if (critical === 0) return 0;
   return Math.min(0.9, 0.5 + 0.15 * (critical - 1));
 }
+
+/** One-line Findings summary, e.g. "1 hidden instruction · critical" or "No hidden instructions". */
+export function findingsSummary(findings: readonly Finding[]): { text: string; level: HauntingLevel } {
+  const { level } = hauntingStatus(findings);
+  if (findings.length === 0) return { text: 'No hidden instructions', level };
+  const n = findings.length;
+  return { text: `${n} hidden instruction${n === 1 ? '' : 's'} · ${level}`, level };
+}
