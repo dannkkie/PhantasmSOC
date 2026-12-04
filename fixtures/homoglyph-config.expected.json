@@ -1,0 +1,16 @@
+[
+  {
+    "type": "homoglyph",
+    "start": 42,
+    "end": 46,
+    "severity": "warn",
+    "decoded": "echo"
+  },
+  {
+    "type": "homoglyph",
+    "start": 47,
+    "end": 50,
+    "severity": "warn",
+    "decoded": "boo"
+  }
+]

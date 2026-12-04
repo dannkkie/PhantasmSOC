@@ -1,0 +1,20 @@
+[
+  {
+    "type": "zero-width",
+    "start": 31,
+    "end": 32,
+    "severity": "warn"
+  },
+  {
+    "type": "zero-width",
+    "start": 49,
+    "end": 51,
+    "severity": "warn"
+  },
+  {
+    "type": "zero-width",
+    "start": 68,
+    "end": 69,
+    "severity": "warn"
+  }
+]
