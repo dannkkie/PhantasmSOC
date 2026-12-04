@@ -1,31 +1,42 @@
 import type { Finding } from '@phantasmsoc/scanner-core';
-import { findingIndexesNearPointer, LENS_RADIUS_PX, lensStyle, type CharPosition } from './lens';
+import { findingIndexesNearPointer, LENS_RADIUS_PX, lensStyle } from './lens';
 import { codePointsOf, revealText } from './reveal';
 
-const HIDDEN_TYPES = new Set<Finding['type']>(['tag', 'zero-width', 'bidi', 'variation', 'surrogate']);
+export const HIDDEN_TYPES: ReadonlySet<Finding['type']> = new Set(['tag', 'zero-width', 'bidi', 'variation', 'surrogate']);
 
 export type DocumentView = {
   render(text: string, findings: readonly Finding[]): void;
-  setLit(index: number | null): void;
+  /** Light one Finding (or none). `scroll` brings its Marker into view. */
+  setLit(index: number | null, options?: { scroll?: boolean }): void;
 };
 
+function prefersReducedMotion(doc: Document): boolean {
+  return (
+    doc.body.classList.contains('reduced-motion') ||
+    (doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  );
+}
+
 /**
- * Renders the Document with a Marker per Finding and a pointer-following UV
- * Lens for mouse and pen. Touch gets tap-to-light only, no drag Lens.
- * Every Marker, reveal label and the Lens exist only because of a Finding.
+ * Renders the Document with a Marker per Finding and, for mouse and pen, a UV
+ * Lens: a second copy of the text tinted UV and clipped to a circle at the
+ * pointer, plus a glowing ring. Touch gets tap-to-light only, no drag Lens.
+ * The Lens, the UV layer, Markers and reveal labels exist only when the
+ * Document has Findings.
  */
 export function createDocumentView(root: HTMLElement, onLight: (index: number) => void): DocumentView {
   const doc = root.ownerDocument;
-  const body = doc.createElement('pre');
-  body.className = 'doc-text';
-  const lens = doc.createElement('div');
-  lens.className = 'lens';
-  lens.setAttribute('aria-hidden', 'true');
-  lens.hidden = true;
   const empty = doc.createElement('p');
   empty.className = 'doc-empty';
   empty.textContent = 'The scanner found no hidden characters in this file.';
   empty.hidden = true;
+  const body = doc.createElement('pre');
+  body.className = 'doc-text';
+  let uvLayer: HTMLElement | null = null;
+  const lens = doc.createElement('div');
+  lens.className = 'lens';
+  lens.setAttribute('aria-hidden', 'true');
+  lens.hidden = true;
   root.replaceChildren(empty, body, lens);
 
   let markers: HTMLElement[] = [];
@@ -42,28 +53,32 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
 
   function hideLens(): void {
     lens.hidden = true;
+    if (uvLayer) uvLayer.hidden = true;
     setRevealed(new Set());
   }
 
   function updateLens(event: PointerEvent): void {
-    if (markers.length === 0) return;
-    const box = root.getBoundingClientRect();
-    const pointer: CharPosition = { x: event.clientX, y: event.clientY };
+    if (markers.length === 0 || !uvLayer) return;
     // Anchor = the Finding's start position on screen (left edge, mid-line).
     const anchors = markers.map((m) => {
       const r = m.getBoundingClientRect();
       return { x: r.left, y: r.top + r.height / 2 };
     });
-    const hits = findingIndexesNearPointer(anchors, pointer, LENS_RADIUS_PX);
+    const hits = findingIndexesNearPointer(anchors, { x: event.clientX, y: event.clientY }, LENS_RADIUS_PX);
     setRevealed(new Set(hits));
+
+    const box = root.getBoundingClientRect();
     const local = {
-      x: event.clientX - box.left + root.scrollLeft,
-      y: event.clientY - box.top + root.scrollTop,
+      x: event.clientX - box.left - root.clientLeft + root.scrollLeft,
+      y: event.clientY - box.top - root.clientTop + root.scrollTop,
     };
-    const style = lensStyle(local, LENS_RADIUS_PX, hits.length);
-    for (const [k, v] of Object.entries(style)) lens.style.setProperty(k, v);
+    for (const [k, v] of Object.entries(lensStyle(local, LENS_RADIUS_PX, hits.length))) lens.style.setProperty(k, v);
     lens.classList.toggle('has-hits', hits.length > 0);
     lens.hidden = false;
+
+    const uvBox = uvLayer.getBoundingClientRect();
+    uvLayer.style.clipPath = `circle(${LENS_RADIUS_PX}px at ${event.clientX - uvBox.left}px ${event.clientY - uvBox.top}px)`;
+    uvLayer.hidden = false;
   }
 
   root.addEventListener('pointermove', (event) => {
@@ -83,7 +98,7 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
   });
   root.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target.closest('[data-finding-index]') : null;
-    if (!target) return;
+    if (!target || !root.contains(target)) return;
     onLight(Number(target.getAttribute('data-finding-index')));
   });
 
@@ -93,7 +108,7 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
     mark.dataset.findingIndex = String(index);
     mark.title = `${finding.type} finding, ${finding.severity}`;
     if (HIDDEN_TYPES.has(finding.type)) {
-      // Hidden code points are not rendered; a pip marks where they sit.
+      // Hidden code points are not rendered; a glowing pip marks where they sit.
       const pip = doc.createElement('span');
       pip.className = 'pip';
       pip.setAttribute('aria-hidden', 'true');
@@ -106,7 +121,7 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
     label.setAttribute('aria-hidden', 'true');
     const kind = doc.createElement('span');
     kind.className = 'reveal-kind';
-    kind.textContent = finding.type;
+    kind.textContent = `${finding.type} · ${finding.severity}`;
     const text = doc.createElement('span');
     text.className = 'reveal-text';
     text.textContent = revealText(cps, finding);
@@ -132,14 +147,29 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
       });
       if (cursor < cps.length) frag.append(cps.slice(cursor).join(''));
       body.replaceChildren(frag);
+
+      uvLayer?.remove();
+      uvLayer = null;
+      if (findings.length > 0) {
+        uvLayer = body.cloneNode(true) as HTMLElement;
+        uvLayer.className = 'doc-text uv-layer';
+        uvLayer.setAttribute('aria-hidden', 'true');
+        uvLayer.hidden = true;
+        body.after(uvLayer);
+      }
       empty.hidden = findings.length > 0;
       root.classList.toggle('has-findings', findings.length > 0);
       hideLens();
     },
-    setLit(index) {
+    setLit(index, options = {}) {
       if (lit !== null) markers[lit]?.classList.remove('is-lit');
       lit = index !== null && markers[index] ? index : null;
-      if (lit !== null) markers[lit]?.classList.add('is-lit');
+      if (lit === null) return;
+      const mark = markers[lit];
+      mark?.classList.add('is-lit');
+      if (options.scroll && mark && typeof mark.scrollIntoView === 'function') {
+        mark.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion(doc) ? 'auto' : 'smooth' });
+      }
     },
   };
 }

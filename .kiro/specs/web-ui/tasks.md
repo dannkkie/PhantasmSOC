@@ -80,73 +80,76 @@ Every visual effect (glow, flicker, reveal, Marker) must be created only from an
     - In `main.ts` hold the single `AppState`, import `styles.css`, connect the Fixture_Picker, `scan`, and Document_View, and load an initial poisoned Fixture so the page opens with the lens working
     - _Requirements: 1.3, 2.1, 2.2, 2.3, 8.3_
 
-- [ ] 4. STOP checkpoint - Review the look before continuing
+- [x] 4. STOP checkpoint - Review the look before continuing
   - **STOP: execution pauses here for the user to review the look.** Do not start task 5 or any later task until the user approves
   - Ensure all tests pass, then ask the user to run `bun run --cwd apps/web dev` (or the web package's dev script) manually and review the page: the dark theme, UV glow, Markers, and the lens reveal over a fixture
   - Apply any style or layout feedback from the user before moving on
 
-- [ ] 5. Add the Findings_List and Reveal_All_Control
-  - [ ] 5.1 Create `apps/web/src/findings-list.ts` and wire it into `index.html` and `main.ts`
+- [x] 5. Add the Findings_List and Reveal_All_Control
+  - [x] 5.1 Create `apps/web/src/findings-list.ts` and wire it into `index.html` and `main.ts`
     - `<button aria-expanded>` labelled "Reveal all" toggling the list on click, Enter, and Space
     - `<ul role="list" aria-label="Findings">` with one `<li tabindex="0">` per Finding in the order given, showing type, start, end, severity, and `revealText`; `focus` and tap call `setLitFinding`
     - Render a single "No findings" entry when empty
     - _Requirements: 2.7, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
 
-  - [ ]* 5.2 Write property test for the Findings_List
+  - [x]* 5.2 Write property test for the Findings_List
     - **Property 2: Findings list matches scan() output**
     - Use `// @vitest-environment jsdom`; for generated text render the list from `scan(text)` and assert entry count, order, and that each entry contains type, start, end, severity, and revealed text; zero Findings yields exactly one "no findings" entry
     - **Validates: Requirements 3.4, 3.5, 3.8**
 
-- [ ] 6. Add paste and upload inputs
-  - [ ] 6.1 Extend `apps/web/src/inputs.ts` and wire into `index.html` and `main.ts`
+- [x] 6. Add paste and upload inputs
+  - [x] 6.1 Extend `apps/web/src/inputs.ts` and wire into `index.html` and `main.ts`
     - Export `SUPPORTED_EXTENSIONS`, `hasSupportedExtension`, `unsupportedExtensionMessage` (lists all four extensions), `readFailureMessage(fileName)`
     - Paste_Input `<textarea>` calls `withDocument` with the exact value (no trim or normalize); Upload_Input `<input type="file">` with `FileReader.readAsText`
     - On unsupported extension or read error set `inputMessage` and leave the Document unchanged; track the loaded file name for download
     - _Requirements: 1.4, 1.5, 1.6, 1.7, 1.9_
 
-  - [ ]* 6.2 Write unit tests for inputs
+  - [x]* 6.2 Write unit tests for inputs
     - Use `// @vitest-environment jsdom`
     - Cover unsupported extension keeps the Document and lists the extensions, failed read names the file and keeps the Document, paste passes leading and trailing whitespace unchanged to `scan`, and zero calls to `fetch`, `XMLHttpRequest`, and `WebSocket` across fixture, paste, and upload flows
     - _Requirements: 1.6, 1.7, 1.8, 1.9_
 
-- [ ] 7. Add the Exorcism_Panel
-  - [ ] 7.1 Add `runExorcism` to `apps/web/src/state.ts` and create `apps/web/src/diff.ts`
+- [x] 7. Add the Exorcism_Panel
+  - [x] 7.1 Add `runExorcism` to `apps/web/src/state.ts` and create `apps/web/src/diff.ts`
     - `runExorcism(documentText)` returns `{ clean, removed, rescanFindings }` via `sanitize` and `scan`
     - `buildDiff(documentText, removed)` returns one entry per removed code point with code point, type, and offset; `reconstruct(clean, diff)` rebuilds the original
     - _Requirements: 5.2, 5.3, 5.4_
 
-  - [ ] 7.2 Create `apps/web/src/clipboard.ts` and `apps/web/src/download.ts`
+  - [x] 7.2 Create `apps/web/src/clipboard.ts` and `apps/web/src/download.ts`
     - `copyText(text, onResult)` feature-checks `navigator.clipboard`, wraps `writeText` in try/catch, reports success or failure
     - `downloadPayload(text, fileName)` returns `{ text, fileName }` unchanged (default name `document.txt` for pasted text); `downloadText` builds a `Blob` and triggers an anchor `download` from it
     - _Requirements: 5.7, 5.8, 5.9, 6.2, 6.7_
 
-  - [ ] 7.3 Create `apps/web/src/snippets.ts` and `apps/web/src/guardrails.ts`
+  - [x] 7.3 Create `apps/web/src/snippets.ts` and `apps/web/src/guardrails.ts`
     - `TS_SNIPPET` and `PYTHON_SNIPPET` iterate by code point and remove tag, zero-width, bidi, variation, and surrogate ranges matching `packages/scanner-core/src/ranges.ts`
     - `GUARDRAILS_CONFIG` has a denied topic for U+E0000 to U+E007F and a label stating it is a second layer of defence, not a replacement for sanitizing
     - _Requirements: 6.1, 6.3, 6.4, 6.5, 6.6_
 
-  - [ ] 7.4 Create `apps/web/src/exorcism-panel.ts` and wire it into `index.html`, `main.ts`, and `styles.css`
+  - [x] 7.4 Create `apps/web/src/exorcism-panel.ts` and wire it into `index.html`, `main.ts`, and `styles.css`
     - "Run exorcism" button calling `runExorcism`; Sanitized_File in a read-only element with copy and download controls, Diff_View from `buildDiff`, Rescan_Result (zero-hidden-characters confirmation, or remaining Findings labelled "not clean")
     - State "nothing was removed" with a zero-Finding Rescan_Result for Finding-free Documents; clear the output when the Document changes
     - Show TypeScript and Python Snippets and the Guardrails_Config with its second-layer label, each with a copy control using `copyText`; on failure show "copy failed" and keep the text visible
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 6.1, 6.2, 6.5, 6.6, 6.7_
 
-  - [ ]* 7.5 Write property test for the sanitized download
+  - [x]* 7.5 Write property test for the sanitized download
     - **Property 3: Sanitized download has zero hidden-character findings**
     - For generated text and file names, assert `downloadPayload(runExorcism(text).clean, name).text` equals `sanitize(text).clean`, keeps the file name and extension, and `scan` of it has zero `tag`, `zero-width`, `bidi`, `variation`, or `surrogate` Findings
     - Runs in node; no jsdom needed
     - **Validates: Requirements 5.2, 5.4, 5.5, 5.9**
 
-  - [ ]* 7.6 Write unit tests for snippets and diff
+  - [x]* 7.6 Write unit tests for snippets and diff
     - Execute `TS_SNIPPET` via `new Function` on fixed samples (including an astral code point and a lone surrogate) and compare with `sanitize(text).clean` minus homoglyph handling
     - Assert the Python snippet source lists the same character ranges as the scanner's range table in `packages/scanner-core/src/ranges.ts`
     - Assert `reconstruct(clean, buildDiff(...))` equals the original for a fixture
     - _Requirements: 6.3, 6.4, 5.3_
 
-  - [ ]* 7.7 Write unit tests for the panel
+  - [x]* 7.7 Write unit tests for the panel
     - Use `// @vitest-environment jsdom`
     - Cover the "nothing was removed" message for a clean Document, the "zero hidden-character Findings remain" confirmation, copy success and failure messages with the text kept visible, and that changing the Document clears the output
     - _Requirements: 5.5, 5.8, 5.10, 5.11, 6.2, 6.7_
+
+  - [ ] 7.8 STOP checkpoint - Review the exorcism panel before continuing
+    - **STOP: execution pauses here for the user to review the exorcism panel, the status line, the vignette and the stronger lens.** Do not start task 8 until the user approves
 
 - [ ] 8. Add reduced motion, phone layout, and final polish
   - [ ] 8.1 Create `apps/web/src/reduced-motion.ts` and finish `styles.css` and `main.ts`
@@ -186,9 +189,11 @@ Every visual effect (glow, flicker, reveal, Marker) must be created only from an
     { "id": 6, "tasks": ["5.1", "7.1", "7.2", "7.3"] },
     { "id": 7, "tasks": ["5.2", "6.1", "7.5", "7.6"] },
     { "id": 8, "tasks": ["6.2", "7.4"] },
-    { "id": 9, "tasks": ["7.7", "8.1"] },
-    { "id": 10, "tasks": ["8.2"] },
-    { "id": 11, "tasks": ["9"] }
+    { "id": 9, "tasks": ["7.7"] },
+    { "id": 10, "tasks": ["7.8"] },
+    { "id": 11, "tasks": ["8.1"] },
+    { "id": 12, "tasks": ["8.2"] },
+    { "id": 13, "tasks": ["9"] }
   ]
 }
 ```

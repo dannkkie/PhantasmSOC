@@ -1,4 +1,4 @@
-import { scan, type Finding } from '@phantasmsoc/scanner-core';
+import { sanitize, scan, type Finding } from '@phantasmsoc/scanner-core';
 
 export type InputMode = 'fixture' | 'paste' | 'upload';
 
@@ -68,4 +68,10 @@ export function withDocument(
 export function setLitFinding(state: AppState, index: number | null): AppState {
   const valid = index !== null && Number.isInteger(index) && index >= 0 && index < state.findings.length;
   return { ...state, litFindingIndex: valid ? index : null };
+}
+
+/** Sanitize the Document and re-scan the result. */
+export function runExorcism(documentText: string): ExorcismResult {
+  const { clean, removed } = sanitize(documentText);
+  return { clean, removed, rescanFindings: scan(clean) };
 }

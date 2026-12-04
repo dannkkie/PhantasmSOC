@@ -7,26 +7,58 @@
     <title>PhantasmSOC: UV forensic lab</title>
   </head>
   <body>
+    <div id="vignette" class="vignette" aria-hidden="true"></div>
     <header class="site-header">
       <h1>Phantasm<span class="brand-soc">SOC</span></h1>
       <p class="tagline">Sweep the UV lens over a file to see the instructions your agent reads and you can't.</p>
     </header>
     <main class="lab">
-      <section class="panel inputs" aria-labelledby="inputs-heading">
-        <h2 id="inputs-heading">Specimen</h2>
-        <label class="field" for="fixture-picker">
-          <span>Bundled fixture</span>
-          <select id="fixture-picker"></select>
-        </label>
-      </section>
-      <section class="panel evidence" aria-labelledby="doc-heading">
-        <div class="panel-head">
-          <h2 id="doc-heading">Light table</h2>
-          <p id="doc-status" class="doc-status" role="status"></p>
-        </div>
-        <div id="document-view" class="document-view"></div>
-        <p class="hint">Mouse or pen: move over the file. Touch: tap a marker.</p>
-      </section>
+      <div class="col col-left">
+        <section class="panel inputs" aria-labelledby="inputs-heading">
+          <h2 id="inputs-heading">Specimen</h2>
+          <label class="field" for="fixture-picker">
+            <span>Bundled fixture</span>
+            <select id="fixture-picker"></select>
+          </label>
+          <label class="field" for="paste-input">
+            <span>Or paste text</span>
+            <textarea id="paste-input" rows="3" spellcheck="false" placeholder="Paste a steering file, skill or MCP config"></textarea>
+          </label>
+          <label class="field" for="upload-input">
+            <span>Or upload .md, .txt, .json or .html</span>
+            <input id="upload-input" type="file" />
+          </label>
+          <p id="input-message" class="input-message" role="alert" hidden></p>
+          <p class="privacy">Everything is scanned in your browser. Nothing is uploaded.</p>
+        </section>
+        <section class="panel findings" aria-labelledby="findings-heading">
+          <h2 id="findings-heading">Findings</h2>
+          <button id="reveal-all" class="btn btn-reveal" type="button">Reveal all</button>
+          <ul id="findings-list" class="findings-list"></ul>
+        </section>
+      </div>
+      <div class="col col-right">
+        <section class="panel evidence" aria-labelledby="doc-heading">
+          <div class="panel-head">
+            <h2 id="doc-heading">Light table</h2>
+            <p id="doc-file" class="doc-file"></p>
+          </div>
+          <p id="haunt-status" class="haunt-status" role="status"></p>
+          <div id="document-view" class="document-view"></div>
+          <p class="hint">Mouse or pen: move over the file. Touch: tap a marker.</p>
+        </section>
+        <section class="panel exorcism" aria-labelledby="exorcism-heading">
+          <div class="panel-head">
+            <h2 id="exorcism-heading">Exorcism</h2>
+            <button id="run-exorcism" class="btn btn-exorcise" type="button">Run exorcism</button>
+          </div>
+          <div id="exorcism-output" class="exorcism-output" aria-live="polite" hidden></div>
+          <details class="remedies-wrap">
+            <summary>Fix it in your own pipeline</summary>
+            <div id="remedies" class="remedies"></div>
+          </details>
+        </section>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

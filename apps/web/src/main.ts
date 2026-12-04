@@ -1,8 +1,11 @@
 import './styles.css';
 import { createDocumentView } from './document-view';
+import { createExorcismPanel } from './exorcism-panel';
+import { createFindingsList } from './findings-list';
 import { FIXTURES } from './fixtures';
-import { createFixturePicker } from './inputs';
-import { initialState, setLitFinding, withDocument, type AppState } from './state';
+import { hauntingStatus, vignetteStrength } from './haunting';
+import { createFixturePicker, createPasteInput, createUploadInput } from './inputs';
+import { initialState, runExorcism, setLitFinding, withDocument, type AppState, type InputMode } from './state';
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -12,26 +15,66 @@ function el<T extends HTMLElement>(id: string): T {
 
 let state: AppState = initialState();
 
-const status = el<HTMLParagraphElement>('doc-status');
-const view = createDocumentView(el('document-view'), (index) => {
-  state = setLitFinding(state, index);
-  view.setLit(state.litFindingIndex);
-});
+const fileLabel = el<HTMLParagraphElement>('doc-file');
+const status = el<HTMLParagraphElement>('haunt-status');
+const vignette = el<HTMLDivElement>('vignette');
+const inputMessage = el<HTMLParagraphElement>('input-message');
 
-function renderStatus(): void {
-  const n = state.findings.length;
-  const critical = state.findings.filter((f) => f.severity === 'critical').length;
-  status.textContent =
-    n === 0
-      ? `${state.fileName}: no findings`
-      : `${state.fileName}: ${n} finding${n === 1 ? '' : 's'}${critical ? `, ${critical} critical` : ''}`;
-  status.classList.toggle('has-findings', n > 0);
+function light(index: number, scroll: boolean): void {
+  state = setLitFinding(state, index);
+  view.setLit(state.litFindingIndex, { scroll });
+  list.setLit(state.litFindingIndex);
 }
 
-const picker = createFixturePicker(el<HTMLSelectElement>('fixture-picker'), FIXTURES, (fixture) => {
-  state = withDocument(state, fixture.content, { fileName: fixture.name, inputMode: 'fixture' });
+const view = createDocumentView(el('document-view'), (index) => light(index, false));
+const list = createFindingsList(el<HTMLButtonElement>('reveal-all'), el<HTMLUListElement>('findings-list'), {
+  onLight: (index) => light(index, true),
+  onToggle: (open) => {
+    state = { ...state, revealAllOpen: open };
+  },
+});
+const exorcism = createExorcismPanel(el('exorcism-output'), el('remedies'));
+
+function showInputMessage(message: string | null): void {
+  state = { ...state, inputMessage: message };
+  inputMessage.textContent = message ?? '';
+  inputMessage.hidden = message === null;
+}
+
+/** Every effect below is computed from `state.findings`. */
+function renderHaunting(): void {
+  const { text, level } = hauntingStatus(state.findings);
+  status.textContent = text;
+  status.dataset.level = level;
+  vignette.style.setProperty('--vignette', String(vignetteStrength(state.findings)));
+}
+
+function loadDocument(text: string, fileName: string, inputMode: InputMode): void {
+  state = withDocument(state, text, { fileName, inputMode });
   view.render(state.documentText, state.findings);
-  renderStatus();
+  list.render(state.documentText, state.findings);
+  exorcism.clear();
+  fileLabel.textContent = fileName;
+  renderHaunting();
+  showInputMessage(null);
+  if (inputMode !== 'fixture') picker.clear();
+  if (inputMode !== 'paste') paste.clear();
+}
+
+const picker = createFixturePicker(el<HTMLSelectElement>('fixture-picker'), FIXTURES, (fixture) =>
+  loadDocument(fixture.content, fixture.name, 'fixture'),
+);
+const paste = createPasteInput(el<HTMLTextAreaElement>('paste-input'), (text) => loadDocument(text, 'document.txt', 'paste'));
+createUploadInput(
+  el<HTMLInputElement>('upload-input'),
+  (text, fileName) => loadDocument(text, fileName, 'upload'),
+  (message) => showInputMessage(message),
+);
+
+el<HTMLButtonElement>('run-exorcism').addEventListener('click', () => {
+  const result = runExorcism(state.documentText);
+  state = { ...state, exorcism: result };
+  exorcism.show(result, state.documentText, state.fileName);
 });
 
 picker.select('poisoned-steering.md');

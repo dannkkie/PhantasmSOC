@@ -1,4 +1,4 @@
-﻿# Requirements Document
+# Requirements Document
 
 ## Introduction
 
@@ -78,6 +78,8 @@ Decisions fixed during clarification:
 8. WHERE the input type is touch, THE Web_UI SHALL provide no drag-based Lens.
 9. WHEN the Document has zero Findings, THE Web_UI SHALL display a message that states the Scanner found no hidden characters and SHALL draw no Marker, no Lens glow, and no reveal effect.
 10. THE Web_UI SHALL tie every glow, flicker, and reveal effect to a Finding that the Scanner returned for the current Document.
+11. WHILE a mouse or pen pointer is over a Document_View with one or more Findings, THE Web_UI SHALL tint the Document text inside the Lens with UV_Glow and SHALL draw the Lens with a visible glowing edge.
+12. THE Document_View SHALL draw each hidden-character Marker as a small glowing mark, and SHALL pulse it only while Reduced_Motion is inactive.
 
 ### Requirement 3: Reveal all list
 
@@ -147,6 +149,7 @@ Decisions fixed during clarification:
 2. WHILE the viewport is at Phone_Width, THE Web_UI SHALL size each interactive control with a touch target of at least 44 by 44 CSS px.
 3. WHILE the viewport is at Phone_Width, THE Web_UI SHALL display the Fixture_Picker above the fold.
 4. WHEN a line of the Document is wider than the viewport, THE Document_View SHALL scroll the line horizontally inside the Document_View or wrap the line.
+5. WHILE the viewport is 900 CSS px or wider, THE Web_UI SHALL show the Fixture_Picker, the other inputs and the Findings_List in a left column, and the Document_View with the Exorcism_Panel below it in a right column, with no control overflowing its panel.
 
 ### Requirement 8: Haunted forensic theme
 
@@ -156,4 +159,6 @@ Decisions fixed during clarification:
 
 1. THE Web_UI SHALL render with a dark background and UV_Glow `#B829FF` as the accent colour for Markers, the Lens, and Lit_Findings.
 2. THE Web_UI SHALL keep a text-to-background contrast ratio of at least 4.5:1 for all body text and for Lit_Finding text.
-3. THE Web_UI SHALL import `scan` and `sanitize` from `@phantasmsoc/scanner-core` and SHALL declare no UI framework dependency.
+3. THE Web_UI SHALL display a status line derived from the Findings that states the Finding count and the highest severity (for example "1 HAUNTING DETECTED · CRITICAL"), shown in red when the highest severity is critical, and a no-hauntings message when there are zero Findings.
+4. THE Web_UI SHALL darken the page edges with a vignette whose strength increases with the count of critical Findings and is zero when there are no critical Findings.
+5. THE Web_UI SHALL import `scan` and `sanitize` from `@phantasmsoc/scanner-core` and SHALL declare no UI framework dependency.
