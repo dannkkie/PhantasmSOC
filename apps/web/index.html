@@ -9,13 +9,19 @@
   <body>
     <div id="vignette" class="vignette" aria-hidden="true"></div>
     <header class="site-header">
-      <h1>Phantasm<span class="brand-soc">SOC</span></h1>
+      <div class="title-row">
+        <h1>Phantasm<span class="brand-soc">SOC</span></h1>
+        <p class="case-kicker">Case file · UV forensic lab</p>
+      </div>
       <p class="tagline">Sweep the UV lens over a file to see the instructions your agent reads and you can't.</p>
     </header>
     <main class="lab">
       <div class="col col-left">
         <section class="panel inputs" aria-labelledby="inputs-heading">
-          <h2 id="inputs-heading">Specimen</h2>
+          <div class="panel-head">
+            <p class="case-title"><span class="case-no">Form 01</span></p>
+            <h2 id="inputs-heading">Intake</h2>
+          </div>
           <label class="field" for="fixture-picker">
             <span>Bundled fixture</span>
             <select id="fixture-picker"></select>
@@ -32,7 +38,10 @@
           <p class="privacy">Everything is scanned in your browser. Nothing is uploaded.</p>
         </section>
         <section class="panel findings" aria-labelledby="findings-heading">
-          <h2 id="findings-heading">Findings</h2>
+          <div class="panel-head">
+            <p class="case-title"><span class="case-no">Evidence log</span></p>
+            <h2 id="findings-heading">Findings</h2>
+          </div>
           <p id="findings-summary" class="findings-summary"></p>
           <button id="reveal-all" class="btn btn-reveal" type="button">Reveal all</button>
           <ul id="findings-list" class="findings-list"></ul>
@@ -41,15 +50,20 @@
       <div class="col col-right">
         <section class="panel evidence" aria-labelledby="doc-heading">
           <div class="panel-head">
+            <p class="case-title"><span class="case-no">Specimen 001</span></p>
             <h2 id="doc-heading">Light table</h2>
             <p id="doc-file" class="doc-file"></p>
           </div>
-          <p id="haunt-status" class="haunt-status" role="status"></p>
+          <div class="lamp-row">
+            <p id="haunt-status" class="haunt-status" role="status"></p>
+            <button id="lamp-switch" class="btn btn-secondary btn-lamp" type="button">Switch on UV lamp</button>
+          </div>
           <div id="document-view" class="document-view"></div>
           <p class="hint">Mouse or pen: move over the file. Touch: tap a marker.</p>
         </section>
         <section class="panel exorcism" aria-labelledby="exorcism-heading">
           <div class="panel-head">
+            <p class="case-title"><span class="case-no">Procedure 02</span></p>
             <h2 id="exorcism-heading">Exorcism</h2>
             <button id="run-exorcism" class="btn btn-exorcise" type="button">Run exorcism</button>
           </div>

@@ -127,7 +127,7 @@ el<HTMLButtonElement>('run-exorcism').addEventListener('click', () => {
       removedIndexes.push(index);
     }
   });
-  view.exorcise(removedIndexes);
+  view.exorcise(removedIndexes, result.rescanFindings);
   const hiddenLeft = result.rescanFindings.filter((f) => HIDDEN_TYPES.has(f.type)).length;
   if (removedIndexes.length > 0 && hiddenLeft === 0) {
     status.textContent = 'EXORCISED · 0 hidden characters remain';
@@ -137,4 +137,26 @@ el<HTMLButtonElement>('run-exorcism').addEventListener('click', () => {
   }
 });
 
+// UV lamp: the table starts dim. Its brightness comes from the hidden-character Findings, so a clean file stays dim.
+const lampSwitch = el<HTMLButtonElement>('lamp-switch');
+const LAMP_AUTO_ON_MS = 450;
+let lampOn = false;
+let lampTouched = false;
+function setLamp(on: boolean): void {
+  lampOn = on;
+  view.setLamp(on);
+  lampSwitch.textContent = on ? 'Switch off UV lamp' : 'Switch on UV lamp';
+}
+lampSwitch.addEventListener('click', () => {
+  lampTouched = true;
+  setLamp(!lampOn);
+});
+
 picker.select('poisoned-steering.md');
+
+// Switch the lamp on once, shortly after the first load; at once under reduced motion.
+if (document.body.classList.contains('reduced-motion')) setLamp(true);
+else
+  window.setTimeout(() => {
+    if (!lampTouched) setLamp(true);
+  }, LAMP_AUTO_ON_MS);

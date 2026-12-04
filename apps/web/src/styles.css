@@ -1,4 +1,19 @@
+/* Display face: Big Shoulders Stencil Display 800, self-hosted (SIL OFL 1.1, see fonts/OFL.txt). */
+@font-face {
+  font-family: 'Phantasm Stencil';
+  src: url('./fonts/big-shoulders-stencil-display-800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* UV lamp: --uv-flood comes from the hidden-character Findings (uvIntensity), --lamp is the switch (0 off, 1 on). */
+@property --uv-flood { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --lamp { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --glow { syntax: '<number>'; inherits: true; initial-value: 0; }
+
 :root {
+  --display: 'Phantasm Stencil', 'Arial Narrow', 'Roboto Condensed', Impact, sans-serif;
   --bg: #07060b;
   --panel: #110f18;
   --panel-edge: #2a2438;
@@ -38,18 +53,38 @@ body {
 }
 
 .site-header { padding: 1.25rem 1rem 0.25rem; max-width: 80rem; margin: 0 auto; }
-.site-header h1 { margin: 0; font-family: var(--mono); font-size: 1.5rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1rem; }
+.site-header h1 {
+  margin: 0; font: 800 2.75rem/0.95 var(--display); letter-spacing: 0.03em; text-transform: uppercase;
+}
 .brand-soc { color: var(--uv-text); }
-.tagline { margin: 0.25rem 0 0; color: var(--muted); }
+.case-kicker {
+  margin: 0; font: 0.7rem/1.2 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted);
+  padding: 0.2rem 0.5rem; border: 1px solid var(--panel-edge); border-radius: 2px;
+}
+.tagline { margin: 0.4rem 0 0; color: var(--muted); }
 
 .lab { display: grid; gap: 1rem; padding: 1rem; max-width: 80rem; margin: 0 auto; grid-template-columns: minmax(0, 1fr); }
 .col { display: grid; gap: 1rem; align-content: start; min-width: 0; }
 
-.panel { background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 6px; padding: 1rem; min-width: 0; }
-.panel h2 { margin: 0 0 0.75rem; font-family: var(--mono); font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+/* Panels read as case-file folders: a ruled top edge, a filing label and a stencilled title. */
+.panel {
+  background: var(--panel); border: 1px solid var(--panel-edge); border-top: 3px solid #3a3150;
+  border-radius: 2px 2px 6px 6px; padding: 0.85rem 1rem 1rem; min-width: 0;
+}
+.panel h2 {
+  margin: 0 0 0.75rem; font: 800 1.5rem/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text);
+}
 .panel h3 { margin: 1.25rem 0 0.5rem; font-family: var(--mono); font-size: 0.85rem; color: var(--text); }
-.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-.panel-head h2 { margin-bottom: 0.5rem; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.6rem; margin-bottom: 0.6rem; }
+.panel-head h2 { margin: 0 auto 0 0; }
+.case-title { margin: 0; }
+.case-no {
+  display: inline-block; font: 0.68rem/1.4 var(--mono); letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--muted); padding: 0.05rem 0.4rem; border: 1px solid var(--panel-edge); border-radius: 2px;
+  vertical-align: 0.2em;
+}
 
 /* Inputs */
 .field { display: grid; gap: 0.35rem; color: var(--muted); font-size: 0.9rem; margin-bottom: 0.75rem; min-width: 0; }
@@ -58,7 +93,44 @@ select, textarea, input[type='file'] {
   border-radius: 4px; padding: 0.6rem 0.75rem; min-height: 44px;
   width: 100%; min-width: 0; max-width: 100%;
 }
-select { text-overflow: ellipsis; }
+select { text-overflow: ellipsis; color-scheme: dark; }
+/* Open list: panel background, light text, purple for the selected and hovered option (where the browser allows it). */
+select option { background-color: var(--panel); color: var(--text); }
+select option:hover, select option:focus { background-color: var(--uv-deep); color: var(--uv-text); }
+/* The gradient makes Chromium honour the colour on the selected option. */
+select option:checked { background: #7a12b8 linear-gradient(#7a12b8, #7a12b8); color: #fff; }
+
+/*
+ * Customizable select (Chromium 135+): the open list is drawn in the page instead of by the OS,
+ * so the dark list and purple highlights apply. Other browsers keep the rules above.
+ */
+@supports (appearance: base-select) {
+  #fixture-picker, #fixture-picker::picker(select) { appearance: base-select; }
+  #fixture-picker {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+    background: #0b0a11; color: var(--text); cursor: pointer;
+  }
+  #fixture-picker:hover { border-color: var(--uv); }
+  #fixture-picker:open { border-color: var(--uv); }
+  #fixture-picker::picker-icon { color: var(--uv-text); }
+  #fixture-picker::picker(select) {
+    margin-top: 4px; padding: 0.25rem; max-height: min(60vh, 24rem); overflow-y: auto;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--uv); border-radius: 4px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 12px rgba(184, 41, 255, 0.35);
+  }
+  #fixture-picker option {
+    display: flex; align-items: center; gap: 0.5rem;
+    min-height: 44px; padding: 0 0.75rem; border-radius: 3px;
+    background: transparent; color: var(--text); cursor: pointer;
+  }
+  #fixture-picker option:hover, #fixture-picker option:focus-visible {
+    background: rgba(184, 41, 255, 0.28); color: #fff; outline: none;
+  }
+  #fixture-picker option:checked { background: #7a12b8; color: #fff; }
+  #fixture-picker option:checked:hover, #fixture-picker option:checked:focus-visible { background: #8f1fd0; color: #fff; }
+  #fixture-picker option::checkmark { color: currentColor; }
+}
 textarea { font-family: var(--mono); font-size: 0.85rem; resize: vertical; }
 input[type='file'] { padding: 0.45rem; }
 input[type='file']::file-selector-button {
@@ -87,7 +159,7 @@ input[type='file']::file-selector-button {
 .findings-summary[data-level='critical'] { color: var(--critical); }
 .findings-summary[data-level='warn'] { color: var(--warn); }
 .findings-summary[data-level='info'] { color: var(--uv-text); }
-.findings-list { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; max-height: 50vh; overflow: auto; }
+.findings-list { list-style: none; margin: 0.75rem 0 0; padding: 0 0 0 2px; display: grid; gap: 0.6rem; max-height: 50vh; overflow: auto; }
 .finding {
   display: grid; gap: 0.2rem; padding: 0.6rem 0.75rem; min-height: 44px;
   background: #0b0a11; border: 1px solid var(--panel-edge); border-left: 3px solid var(--uv);
@@ -96,16 +168,58 @@ input[type='file']::file-selector-button {
 .finding:focus-visible { outline-offset: -2px; } /* inside the item, so the list's overflow cannot clip it */
 .finding--none { border-left-color: var(--panel-edge); color: var(--muted); cursor: default; }
 .finding[aria-current='true'] { border-color: var(--uv); background: var(--uv-lens-bg); }
+
+/* Evidence tag: a luggage-tag shape (chamfered left end, punched eyelet), exhibit number and severity stamp. */
+.finding.evidence-tag {
+  --tag-edge: var(--panel-edge); --tag-body: #0d0b13; --cut: 0.9rem;
+  position: relative; isolation: isolate; padding: 0.55rem 0.75rem 0.6rem 2.1rem;
+  background: none; border: 0; border-radius: 0;
+}
+.evidence-tag::before, .evidence-tag::after {
+  content: ''; position: absolute; z-index: -1;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+.evidence-tag::before { inset: 0; background: var(--tag-edge); }
+.evidence-tag::after {
+  inset: 1px;
+  background:
+    radial-gradient(circle at 0.95rem 50%, var(--panel) 0 0.24rem, var(--tag-edge) 0.25rem 0.34rem, transparent 0.35rem),
+    linear-gradient(90deg, transparent 1.7rem, rgba(255, 255, 255, 0.05) 1.7rem 1.75rem, transparent 1.75rem),
+    var(--tag-body);
+}
+.evidence-tag.severity--critical { --tag-edge: rgba(255, 77, 109, 0.55); }
+.evidence-tag.severity--warn { --tag-edge: rgba(255, 198, 107, 0.5); }
+.evidence-tag.severity--info { --tag-edge: rgba(184, 41, 255, 0.6); }
+.evidence-tag[aria-current='true'] { --tag-edge: var(--uv-text); --tag-body: var(--uv-lens-bg); }
+.tag-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.1rem; }
+.tag-exhibit { font: 800 1.05rem/1 var(--display); letter-spacing: 0.08em; color: var(--text); }
+/* Severity stamp: static, slightly askew, like a rubber stamp on a tag. */
+.stamp {
+  font: 800 0.85rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase;
+  padding: 0.2rem 0.45rem 0.15rem; border: 2px solid currentColor; border-radius: 3px;
+  transform: rotate(-6deg); color: var(--uv-text);
+}
+.severity--critical .stamp { color: var(--critical); }
+.severity--warn .stamp { color: var(--warn); }
 .finding-meta { font: 0.75rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .finding.severity--critical .finding-meta { color: var(--critical); }
 .finding.severity--warn .finding-meta { color: var(--warn); }
+.finding-offsets { white-space: nowrap; }
 .finding-text { font: 0.9rem/1.4 var(--mono); color: var(--uv-text); overflow-wrap: anywhere; }
 
 /* Status line, driven by findings */
-.doc-file { margin: 0 0 0.5rem; font: 0.85rem var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.doc-file { margin: 0; font: 0.85rem var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.lamp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
 .haunt-status {
-  margin: 0 0 0.75rem; font: 700 1.05rem/1.3 var(--mono); letter-spacing: 0.1em; color: var(--clean);
+  margin: 0; font: 700 1.05rem/1.3 var(--mono); letter-spacing: 0.1em; color: var(--clean);
 }
+.btn-lamp { font-size: 0.78rem; display: inline-flex; align-items: center; gap: 0.5rem; }
+/* Lamp indicator: grey when off, UV when on. */
+.btn-lamp::before {
+  content: ''; width: 0.55rem; height: 0.55rem; border-radius: 50%;
+  background: #3a3348; border: 1px solid var(--muted);
+}
+.evidence:has(.document-view.lamp-on) .btn-lamp::before { background: var(--uv); border-color: var(--uv-text); }
 .haunt-status[data-level='critical'] { color: var(--critical); text-shadow: 0 0 10px rgba(255, 77, 109, 0.55); }
 .haunt-status[data-level='warn'] { color: var(--warn); }
 .haunt-status[data-level='info'] { color: var(--uv-text); }
@@ -115,16 +229,27 @@ input[type='file']::file-selector-button {
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* Light table */
+/* Light table. Dim while the UV lamp is off; with it on, a faint UV flood scaled by --uv-flood (hidden-character Findings). */
 .document-view {
+  --glow: calc(var(--uv-flood) * var(--lamp));
   position: relative; isolation: isolate; overflow: auto; max-height: 70vh;
-  background: #050409; border: 1px solid var(--panel-edge); border-radius: 4px;
+  border: 1px solid var(--panel-edge); border-radius: 4px;
   padding: var(--pad-top) var(--pad-x) 1rem;
+  background:
+    radial-gradient(ellipse 85% 75% at 50% 30%, rgba(184, 41, 255, calc(0.27 * var(--glow))), transparent 75%),
+    #040307;
+  box-shadow:
+    inset 0 0 calc(56px * var(--glow)) rgba(184, 41, 255, calc(0.38 * var(--glow))),
+    0 0 calc(22px * var(--glow)) rgba(184, 41, 255, calc(0.18 * var(--glow)));
+  border-color: rgba(184, 41, 255, calc(0.18 + 0.5 * var(--glow)));
 }
+.document-view.lamp-on { --lamp: 1; }
 .doc-text {
   margin: 0; font: 0.95rem/1.9 var(--mono); color: var(--text);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
+/* Lamp off: the room light only. Text stays well above 7:1 against the table. */
+.document-view:not(.lamp-on) .doc-text:not(.uv-layer) { color: #b4acc4; }
 .doc-empty { margin: 0 0 0.75rem; color: var(--muted); font-family: var(--mono); }
 .hint { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.85rem; }
 
@@ -154,11 +279,15 @@ input[type='file']::file-selector-button {
 /* Markers: one per Finding */
 .marker { position: relative; background: none; color: inherit; cursor: pointer; border-bottom: 2px dotted var(--uv); border-radius: 2px; }
 .marker--homoglyph { border-bottom-style: wavy; }
+/* Pip: always visible (UV on near-black is about 4.7:1); it glows in place only as bright as the lamp. */
 .pip {
   display: inline-block; width: 0.6em; height: 0.6em; margin: 0 0.15em; vertical-align: 0.05em;
   border-radius: 50%; background: var(--uv);
-  box-shadow: 0 0 6px 2px rgba(184, 41, 255, 0.85);
+  box-shadow:
+    0 0 calc(2px + 10px * var(--glow)) calc(4px * var(--glow)) rgba(184, 41, 255, calc(0.3 + 0.65 * var(--glow))),
+    0 0 calc(26px * var(--glow)) calc(8px * var(--glow)) rgba(184, 41, 255, calc(0.35 * var(--glow)));
 }
+.document-view.lamp-on .pip { background: #d68bff; }
 .marker:has(.pip) { border-bottom: 0; }
 
 /* Revealed text sits at the Finding, above its line */
@@ -215,19 +344,60 @@ input[type='file']::file-selector-button {
 .remedies-wrap { margin-top: 1rem; }
 .second-layer { margin: 0 0 0.5rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--warn); color: var(--text); font-size: 0.9rem; }
 
-/* Motion: only when allowed. Markers pulse gently; reveals flicker once. */
+/* Embers: one per removed hidden character, spawned only when motion is allowed. Invisible without their animation. */
+.embers { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 6; pointer-events: none; }
+.ember {
+  position: absolute; width: var(--size, 3px); height: var(--size, 3px);
+  margin: calc(var(--size, 3px) / -2) 0 0 calc(var(--size, 3px) / -2);
+  border-radius: 50%; opacity: 0;
+  background: #ffe7a8; box-shadow: 0 0 6px 2px rgba(255, 130, 50, 0.85);
+}
+
+/* Motion: only when allowed. Pips breathe under the lamp; the lamp strikes on with a short flicker. */
 @keyframes pip-pulse {
-  0%, 100% { box-shadow: 0 0 4px 1px rgba(184, 41, 255, 0.6); transform: scale(1); }
-  50% { box-shadow: 0 0 10px 4px rgba(184, 41, 255, 0.95); transform: scale(1.15); }
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.18); filter: brightness(1.25); }
 }
 @keyframes uv-fade-in {
   from { opacity: 0; } to { opacity: 1; }
 }
+/* A UV tube striking: two false starts, then steady. Only --lamp moves; brightness still comes from --uv-flood. */
+@keyframes lamp-strike {
+  0% { --lamp: 0; }
+  9% { --lamp: 0.7; }
+  15% { --lamp: 0.08; }
+  26% { --lamp: 0.85; }
+  33% { --lamp: 0.3; }
+  50%, 100% { --lamp: 1; }
+}
+/* The hidden character flares hot, then dissolves. */
+@keyframes pip-burn {
+  0% { transform: scale(1); background: #d68bff; }
+  22% { transform: scale(1.6); background: #ffe7a8; box-shadow: 0 0 12px 5px rgba(255, 140, 60, 0.95); }
+  60% { transform: scale(0.9); background: #ff7a3d; box-shadow: 0 0 8px 3px rgba(255, 77, 40, 0.6); }
+  100% { transform: scale(0.1); background: #3a1208; box-shadow: none; opacity: 0; }
+}
+@keyframes ember-rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  12% { opacity: 1; }
+  55% { opacity: 0.85; background: #ff9a4a; box-shadow: 0 0 6px 2px rgba(255, 77, 40, 0.7); }
+  100% {
+    opacity: 0; transform: translate(var(--dx, 0px), calc(-1 * var(--rise, 60px))) scale(0.25);
+    background: #b829ff; box-shadow: 0 0 4px 1px rgba(184, 41, 255, 0.5);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.reduced-motion) .pip { animation: pip-pulse 2.4s ease-in-out infinite; }
+  body:not(.reduced-motion) .document-view.lamp-on .pip { animation: pip-pulse 2.4s ease-in-out infinite; }
+  body:not(.reduced-motion) .document-view.lamp-on { animation: lamp-strike 900ms linear 1; }
+  body:not(.reduced-motion) .document-view { transition: --uv-flood 900ms ease, --lamp 350ms ease; }
+  /* After the burn, the UV glow drains away. */
+  body:not(.reduced-motion) .document-view.is-draining { transition: --uv-flood 1600ms ease 650ms, --lamp 350ms ease; }
+  body:not(.reduced-motion) .doc-text { transition: color 400ms ease; }
   body:not(.reduced-motion) .marker.is-revealed .reveal { animation: uv-fade-in 800ms ease-out 1; }
-  body:not(.reduced-motion) .marker.is-exorcised { transition: opacity 900ms ease; }
-  body:not(.reduced-motion) .vignette { transition: opacity 600ms ease; }
+  body:not(.reduced-motion) .marker.is-exorcised { transition: opacity 500ms ease 650ms; }
+  body:not(.reduced-motion) .marker.is-exorcised .pip { animation: pip-burn 1000ms ease-out 1 forwards; }
+  body:not(.reduced-motion) .ember { animation: ember-rise var(--dur, 1100ms) cubic-bezier(0.2, 0.6, 0.4, 1) var(--delay, 0ms) 1 forwards; }
+  body:not(.reduced-motion) .vignette { transition: opacity 1400ms ease; }
 }
 
 @media (min-width: 900px) {
@@ -265,12 +435,15 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 /* Phone width: one column, compact header so the picker and "Reveal all" sit above the fold. */
 @media (max-width: 599px) {
   .site-header { padding: 0.5rem 0.75rem 0; }
-  .site-header h1 { font-size: 1.2rem; line-height: 1.2; }
-  .tagline { font-size: 0.8rem; line-height: 1.3; margin-top: 0.15rem; }
+  .site-header h1 { font-size: 1.75rem; line-height: 1; }
+  .case-kicker { font-size: 0.6rem; letter-spacing: 0.12em; padding: 0.1rem 0.35rem; }
+  .tagline { font-size: 0.8rem; line-height: 1.3; margin-top: 0.2rem; }
+  .panel h2 { font-size: 1.2rem; }
+  .panel-head { margin-bottom: 0.4rem; }
+  .lamp-row { margin-bottom: 0.5rem; }
   .lab { padding: 0.6rem 0.75rem; gap: 0.6rem; }
   .col { gap: 0.6rem; }
   .panel { padding: 0.6rem 0.75rem; }
-  .panel h2 { margin-bottom: 0.4rem; }
   .field { margin-bottom: 0.3rem; gap: 0.25rem; }
   .findings-summary { margin-bottom: 0.5rem; }
   #paste-input { min-height: 44px; height: 44px; }
@@ -278,5 +451,5 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   .doc-text { font-size: 0.85rem; }
   .reveal { max-width: 70vw; }
   .btn { width: 100%; }
-  .actions .btn { width: auto; }
+  .actions .btn, .btn-lamp { width: auto; }
 }

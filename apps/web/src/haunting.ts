@@ -22,6 +22,16 @@ export function vignetteStrength(findings: readonly Finding[]): number {
 
 const HIDDEN: ReadonlySet<Finding['type']> = new Set(['tag', 'zero-width', 'bidi', 'variation', 'surrogate']);
 
+/**
+ * UV lamp intensity on the Light table, in [0, 1]: zero without hidden-character
+ * Findings (a clean file stays dim), brighter with each one, capped at 1.
+ */
+export function uvIntensity(findings: readonly Finding[]): number {
+  const hidden = findings.filter((f) => HIDDEN.has(f.type)).length;
+  if (hidden === 0) return 0;
+  return Math.min(1, 0.55 + 0.15 * (hidden - 1));
+}
+
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /**

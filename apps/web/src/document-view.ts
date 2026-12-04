@@ -1,16 +1,40 @@
 import type { Finding } from '@phantasmsoc/scanner-core';
+import { uvIntensity } from './haunting';
 import { findingIndexesNearPointer, LENS_RADIUS_PX, lensStyle } from './lens';
 import { codePointsOf, revealText } from './reveal';
 
 export const HIDDEN_TYPES: ReadonlySet<Finding['type']> = new Set(['tag', 'zero-width', 'bidi', 'variation', 'surrogate']);
 
+/** At most this many embers rise from one Marker, however long its run of removed characters. */
+export const MAX_EMBERS_PER_MARKER = 48;
+const EMBER_LIFETIME_MS = 2400;
+
 export type DocumentView = {
   render(text: string, findings: readonly Finding[]): void;
   /** Light one Finding (or none). `scroll` brings its Marker into view: 'view' scrolls only the Document_View, 'page' also scrolls the page. */
   setLit(index: number | null, options?: { scroll?: false | 'view' | 'page' }): void;
-  /** Fade out the Markers of Findings the exorcism removed. The text and layout stay as loaded. */
-  exorcise(indexes: readonly number[]): void;
+  /**
+   * Burn away the Markers of Findings the exorcism removed: one ember per removed
+   * character rises from each Marker (only when motion is allowed), then the Marker
+   * is gone. `remaining` (the re-scan Findings) sets the UV flood the table drains to.
+   * The text and layout stay as loaded.
+   */
+  exorcise(indexes: readonly number[], remaining?: readonly Finding[]): void;
+  /** Switch the UV lamp over the table on or off. Its brightness comes from the hidden-character Findings. */
+  setLamp(on: boolean): void;
 };
+
+/** Small deterministic PRNG so ember paths are stable for a given Finding. */
+function seeded(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function prefersReducedMotion(doc: Document): boolean {
   return (
@@ -40,8 +64,13 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
   lens.setAttribute('aria-hidden', 'true');
   lens.hidden = true;
   root.replaceChildren(empty, body, lens);
+  // The lamp starts off: the table is dim until it is switched on.
+  root.dataset.lamp = 'off';
 
   let markers: HTMLElement[] = [];
+  let current: readonly Finding[] = [];
+  let embers: HTMLElement | null = null;
+  let emberTimer = 0;
   let revealed = new Set<number>();
   let exorcised = new Set<number>();
   let lit: number | null = null;
@@ -156,10 +185,63 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
     return mark;
   }
 
+  function clearEmbers(): void {
+    doc.defaultView?.clearTimeout(emberTimer);
+    emberTimer = 0;
+    embers?.remove();
+    embers = null;
+  }
+
+  /** One ember per removed character of each burned Finding, rising from its Marker. */
+  function spawnEmbers(indexes: readonly number[]): void {
+    const win = doc.defaultView;
+    if (!win || prefersReducedMotion(doc)) return;
+    clearEmbers();
+    const layer = doc.createElement('div');
+    layer.className = 'embers';
+    layer.setAttribute('aria-hidden', 'true');
+    const box = root.getBoundingClientRect();
+    for (const i of indexes) {
+      const finding = current[i];
+      const mark = markers[i];
+      if (!finding || !mark) continue;
+      const anchor = (mark.querySelector('.pip') ?? mark).getBoundingClientRect();
+      const x = anchor.left + anchor.width / 2 - box.left - root.clientLeft + root.scrollLeft;
+      const y = anchor.top + anchor.height / 2 - box.top - root.clientTop + root.scrollTop;
+      const count = Math.min(MAX_EMBERS_PER_MARKER, Math.max(1, finding.end - finding.start));
+      const rand = seeded(finding.start * 31 + finding.end);
+      for (let k = 0; k < count; k++) {
+        const ember = doc.createElement('span');
+        ember.className = 'ember';
+        ember.dataset.findingIndex = String(i);
+        ember.style.left = `${x + (rand() - 0.5) * 8}px`;
+        ember.style.top = `${y + (rand() - 0.5) * 6}px`;
+        ember.style.setProperty('--dx', `${((rand() - 0.5) * 44).toFixed(1)}px`);
+        ember.style.setProperty('--rise', `${(44 + rand() * 80).toFixed(1)}px`);
+        ember.style.setProperty('--size', `${(3 + rand() * 4).toFixed(1)}px`);
+        ember.style.setProperty('--delay', `${Math.round((k / count) * 520 + rand() * 120)}ms`);
+        ember.style.setProperty('--dur', `${Math.round(850 + rand() * 650)}ms`);
+        layer.append(ember);
+      }
+    }
+    if (!layer.childElementCount) return;
+    root.append(layer);
+    embers = layer;
+    emberTimer = win.setTimeout(clearEmbers, EMBER_LIFETIME_MS);
+  }
+
   return {
+    setLamp(on) {
+      root.classList.toggle('lamp-on', on);
+      root.dataset.lamp = on ? 'on' : 'off';
+    },
     render(text, findings) {
       const cps = codePointsOf(text);
       const frag = doc.createDocumentFragment();
+      clearEmbers();
+      current = findings;
+      root.classList.remove('is-draining');
+      root.style.setProperty('--uv-flood', String(uvIntensity(findings)));
       markers = [];
       revealed = new Set();
       exorcised = new Set();
@@ -192,7 +274,13 @@ export function createDocumentView(root: HTMLElement, onLight: (index: number) =
       root.classList.toggle('has-findings', findings.length > 0);
       hideLens();
     },
-    exorcise(indexes) {
+    exorcise(indexes, remaining) {
+      spawnEmbers(indexes.filter((i) => markers[i] && !exorcised.has(i)));
+      if (remaining) {
+        // The UV glow drains to what the re-scan still finds (nothing, for a clean exorcism).
+        root.classList.add('is-draining');
+        root.style.setProperty('--uv-flood', String(uvIntensity(remaining)));
+      }
       for (const i of indexes) {
         if (!markers[i]) continue;
         exorcised.add(i);

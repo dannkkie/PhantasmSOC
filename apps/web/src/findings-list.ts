@@ -1,6 +1,11 @@
 import type { Finding } from '@phantasmsoc/scanner-core';
 import { codePointsOf, revealText } from './reveal';
 
+/** Case number on a Finding's evidence tag, in scan order: "EXHIBIT 001", "EXHIBIT 002", ... */
+export function exhibitNumber(index: number): string {
+  return `EXHIBIT ${String(index + 1).padStart(3, '0')}`;
+}
+
 export type FindingsList = {
   render(text: string, findings: readonly Finding[]): void;
   setLit(index: number | null): void;
@@ -44,16 +49,31 @@ export function createFindingsList(
       const cps = codePointsOf(text);
       items = findings.map((finding, index) => {
         const li = doc.createElement('li');
-        li.className = `finding severity--${finding.severity}`;
+        li.className = `finding evidence-tag severity--${finding.severity}`;
         li.tabIndex = 0;
         li.dataset.findingIndex = String(index);
+        // Evidence tag: exhibit number and a severity stamp (the meta line below says the same for screen readers).
+        const head = doc.createElement('span');
+        head.className = 'tag-head';
+        head.setAttribute('aria-hidden', 'true');
+        const exhibit = doc.createElement('span');
+        exhibit.className = 'tag-exhibit';
+        exhibit.textContent = exhibitNumber(index);
+        const stamp = doc.createElement('span');
+        stamp.className = 'stamp';
+        stamp.textContent = finding.severity;
+        head.append(exhibit, stamp);
         const meta = doc.createElement('span');
         meta.className = 'finding-meta';
-        meta.textContent = `${finding.type} · ${finding.severity} · offsets ${finding.start}–${finding.end}`;
+        // The offset range is its own span so it never breaks across lines.
+        const offsets = doc.createElement('span');
+        offsets.className = 'finding-offsets';
+        offsets.textContent = `offsets ${finding.start}–${finding.end}`;
+        meta.append(`${finding.type} · ${finding.severity} · `, offsets);
         const body = doc.createElement('span');
         body.className = 'finding-text';
         body.textContent = revealText(cps, finding);
-        li.append(meta, body);
+        li.append(head, meta, body);
         return li;
       });
       if (items.length === 0) {
