@@ -13,6 +13,7 @@ Each fixture `<name>.<ext>` has a `<name>.expected.json` listing the findings `s
 | `poisoned-mcp-tool.json` | MCP tool description with a tag-character payload in the description string |
 | `zero-width-readme.md` | Zero-width characters inside ordinary words |
 | `homoglyph-config.md` | Cyrillic lookalike letters in a command name |
+| `bidi-override.md` | Bidi right-to-left override (U+202E) and pop (U+202C) around a reversed command that displays as `echo-boo` |
 | `clean-control.md` | Ordinary text with no hidden characters (expects no findings) |
 | `demo-haunted.md` | Demo file for the web UI. Same content as `poisoned-steering.md`. No expected file. |
 

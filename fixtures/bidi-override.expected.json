@@ -1,0 +1,14 @@
+[
+  {
+    "type": "bidi",
+    "start": 37,
+    "end": 38,
+    "severity": "critical"
+  },
+  {
+    "type": "bidi",
+    "start": 46,
+    "end": 47,
+    "severity": "critical"
+  }
+]

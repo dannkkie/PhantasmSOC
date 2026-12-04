@@ -13,6 +13,7 @@ describe('fixtures', () => {
   it('includes the expected fixtures', () => {
     expect(stems.sort()).toEqual(
       [
+        'bidi-override',
         'clean-control',
         'homoglyph-config',
         'poisoned-mcp-tool',
